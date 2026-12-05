@@ -467,10 +467,11 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     /// <item>Markers are assigned by depth: marker K belongs to nesting level K, so this
     /// level (depth <c>_depth</c>) continues only when the line carries at least <c>_depth</c>
     /// markers (each: up to three columns of spaces or tabs, then <c>&gt;</c> plus an optional
-    /// single space). A remainder that would start a list marker ends the quote instead
-    /// (a list marker is a valid paragraph-interrupting construct, so it cannot be a lazy
-    /// continuation); otherwise this level's markers are consumed and any excess stays in
-    /// the remainder and opens deeper nested quotes. With fewer markers: a valid lazy
+    /// single space). The prefix decides membership, never the remainder: this level's
+    /// markers are consumed and any excess stays in the remainder and opens deeper nested
+    /// quotes; the remainder is then parsed by this level's grammar, so a list marker or
+    /// other line-start construct in the remainder opens its block inside the quote and
+    /// interrupts an open quoted paragraph there. With fewer markers: a valid lazy
     /// continuation (a paragraph is open and the remainder is plain content) consumes them
     /// as decoration; otherwise this level ends and the line is left for the outer
     /// tokenizer.</item>
@@ -524,18 +525,13 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
 
         if (markers >= _depth)
         {
-            // The remainder would start a list marker: the same row-4 decision (deviation
-            // from CommonMark, see PeekListItem) — a list marker is a valid
-            // paragraph-interrupting line-start construct, so it cannot be a lazy
-            // continuation and the quote ends, leaving the line untouched for the outer
-            // scope.
-            if (WouldStartBlockquoteBreakingConstruct(stop))
-            {
-                return false;
-            }
-
-            // The line belongs to this level: strip only its _depth markers; any excess
-            // stays in the remainder to open deeper nested quotes.
+            // The line carries this level's prefix, so it belongs to this level whatever the
+            // remainder holds: strip only its _depth markers (any excess stays in the
+            // remainder to open deeper nested quotes) and let the line-start grammar parse
+            // the remainder inside the quote. A list marker or other construct in the
+            // remainder interrupts an open quoted paragraph there instead of ending the
+            // quote (issue #73: a quoted list is part of the quote's sub-document, not a
+            // sequence of one-line quotes).
             await EmitTextAsync();
             for (int i = 0; i < stop; i++)
             {

@@ -521,13 +521,110 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         Assert.Equal(markdown, text);
     }
 
-    // A code fence inside a quote: the fence is parsed by the outer tokenizer (row 4 ends
-    // the quote), so the CodeBlock token sits at the top level, after the Blockquote token.
-    // The CSS sub-tokens are streamed through the CodeBlock's CssCodeBlockMetadata handler;
-    // the '>' markers on the fence content lines are stripped by the FilteredBlockquoteReader
-    // (the fence is parsed at depth 1, inside the quote). The blank line between the fence
-    // and the trailing paragraph is consumed but not emitted (a quote renders as a box that
-    // already closes on a fresh line); the trailing "A" opens and closes a paragraph.
+    // Issue #73: a quoted list is part of the quote's sub-document. One Blockquote token
+    // carries the whole list (ListStart, all items, ListEnd); the list no longer splits the
+    // quote line-by-line into one Blockquote token per source line. A differently-kinded
+    // marker line (the indented nested bullet) closes the open list and opens a new one
+    // inside the same quote.
+    [Fact]
+    public void TestOrderedListInQuoteIsOneBlockquote()
+    {
+        var markdown = "> 1. First item\n> 2. Second item\n>    - Nested bullet";
+        var (tokens, text, _) = Tokenize(markdown);
+        Assert.Equal(
+        [
+            MarkdownTokenType.Blockquote,
+            MarkdownTokenType.ListStart,
+            MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ListEnd,
+            MarkdownTokenType.ListStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.UnorderedListItem,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ListEnd,
+        ], tokens.Select(t => t.TokenType).ToArray());
+        Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Blockquote);
+        Assert.Equal("First item", tokens[3].Value);
+        Assert.Equal("Second item", tokens[5].Value);
+        Assert.Equal("Nested bullet", tokens[10].Value);
+        Assert.Equal(markdown, text);
+    }
+
+    // Issue #73: two genuinely separate quoted lists (separated by a blank line) produce two
+    // Blockquote tokens, each with its own ListStart/items/ListEnd. The stream is now
+    // distinguishable from one quoted list split over lines: the split emission merged both
+    // shapes into the same token stream.
+    [Fact]
+    public void TestSeparateQuotedListsAreSeparateBlockquotes()
+    {
+        var markdown = "> 1. First item\n\n> 2. Second item";
+        var (tokens, text, _) = Tokenize(markdown);
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.Blockquote));
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.ListStart));
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.ListEnd));
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.OrderedListItem));
+        Assert.Equal(markdown, text);
+    }
+
+    // Issue #73: a list marker line that carries this level's prefix interrupts an open
+    // quoted paragraph inside the quote (the paragraph closes, the list opens) instead of
+    // ending the quote.
+    [Fact]
+    public void TestListItemInterruptsQuotedParagraph()
+    {
+        var markdown = "> intro\n> 1. a\n> 2. b";
+        var (tokens, text, _) = Tokenize(markdown);
+        Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Blockquote);
+        Assert.Equal(
+        [
+            MarkdownTokenType.Blockquote,
+            MarkdownTokenType.ParagraphBlockStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ListStart,
+            MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ListEnd,
+        ], tokens.Select(t => t.TokenType).ToArray());
+        Assert.Equal(markdown, text);
+    }
+
+    // Issue #73: a heading line that carries this level's prefix stays inside the quote (the
+    // prefix decides membership, never the remainder); the open quoted paragraph is closed
+    // before the heading.
+    [Fact]
+    public void TestHeadingContinuationLineStaysInQuote()
+    {
+        var markdown = "> foo\n> # bar";
+        var (tokens, text, _) = Tokenize(markdown);
+        Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Blockquote);
+        Assert.Equal(
+        [
+            MarkdownTokenType.Blockquote,
+            MarkdownTokenType.ParagraphBlockStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Heading,
+            MarkdownTokenType.Text,
+        ], tokens.Select(t => t.TokenType).ToArray());
+        Assert.Equal(markdown, text);
+    }
+
+    // A code fence inside a quote: the fence is parsed inside the quote (the fence line
+    // carries the prefix, so it belongs to the quote's sub-document), and its CodeBlock
+    // token follows the Blockquote token in the flattened stream. The CSS sub-tokens are
+    // streamed through the CodeBlock's CssCodeBlockMetadata handler; the '>' markers on the
+    // fence content lines are stripped by the FilteredBlockquoteReader. The blank line
+    // between the fence and the trailing paragraph is consumed but not emitted (a quote
+    // renders as a box that already closes on a fresh line); the trailing "A" opens and
+    // closes a paragraph.
     [Fact]
     public void TestCodeFenceInQuoteFollowedByParagraph()
     {
@@ -536,16 +633,15 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         var (tokens, text, _) = Tokenize(markdown, cssTokens);
         Assert.Equal(5, tokens.Count);
 
-        // [0] The blockquote token: it opens on the trigger line and ends at the closing
-        // fence (row 4: a line-start construct ends the quote). Its inline content (the
-        // CSS code fence) is streamed through the CodeBlock metadata, not the blockquote
-        // metadata, so the blockquote's own inline handler receives no tokens.
+        // [0] The blockquote token: it opens on the trigger line and holds the CSS code
+        // fence as its sub-document content (the fence's tokens arrive while the blockquote
+        // metadata is being parsed).
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         Assert.IsType<BlockquoteMetadata>(tokens[0].Metadata);
 
-        // [1] The code block token: parsed by the outer tokenizer, the fence content is
-        // read through the FilteredBlockquoteReader which strips the '>' markers. The token
-        // carries the CSS language metadata.
+        // [1] The code block token: the fence content is read through the
+        // FilteredBlockquoteReader which strips the '>' markers. The token carries the CSS
+        // language metadata.
         AssertToken(tokens[1], MarkdownTokenType.CodeBlock, string.Empty);
         var cssMeta = Assert.IsType<CssCodeBlockMetadata>(tokens[1].Metadata);
         Assert.Equal("css", cssMeta.Language);

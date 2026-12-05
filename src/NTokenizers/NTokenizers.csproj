@@ -21,7 +21,7 @@
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageProjectUrl>https://crwsolutions.github.io/ntokenizers</PackageProjectUrl>
 		<Title>NTokenizers</Title>
-		<PackageReleaseNotes>BREAKING: removed MarkdownTokenType.Emphasis. No tokenizer ever emitted it; single-delimiter emphasis is emitted as MarkdownTokenType.Italic (also Bold/BoldItalic).</PackageReleaseNotes>
+		<PackageReleaseNotes>BREAKING: removed MarkdownTokenType.Emphasis. No tokenizer ever emitted it; single-delimiter emphasis is emitted as MarkdownTokenType.Italic (also Bold/BoldItalic). Fixed #73: a list inside a blockquote is no longer split line-by-line into one Blockquote token per source line; the quoted list is part of the blockquote's sub-document (a single Blockquote token carrying ListStart, the items and ListEnd), and separate quoted lists remain separate Blockquote tokens.</PackageReleaseNotes>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<PackageIcon>icon.png</PackageIcon>
 	</PropertyGroup>
