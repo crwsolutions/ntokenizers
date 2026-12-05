@@ -64,10 +64,64 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             return true;
         }
 
+        // Check for **
+        if (PeekAhead(0) == '*' && PeekAhead(1) == '*')
+        {
+            await EmitTextAsync();
+            Read();
+            Read();
+
+            // Read bold text until closing **
+            var boldText = new StringBuilder();
+            while (Peek() != -1)
+            {
+                if (PeekAhead(0) == '*' && PeekAhead(1) == '*')
+                {
+                    Read();
+                    Read();
+                    await _onToken(new MarkdownToken(MarkdownTokenType.Bold, boldText.ToString()));
+                    return true;
+                }
+                AppendEscapedChar(boldText);
+            }
+
+            // No closing found, treat as text
+            _buffer.Append("**").Append(boldText);
+            return true;
+        }
+
+        // Check for single *
+        if (PeekAhead(0) == '*')
+        {
+            await EmitTextAsync();
+            Read();
+
+            // Read italic text until closing *
+            var italicText = new StringBuilder();
+            while (Peek() != -1)
+            {
+                if (Peek() == '*')
+                {
+                    Read();
+                    await _onToken(new MarkdownToken(MarkdownTokenType.Italic, italicText.ToString()));
+                    return true;
+                }
+                AppendEscapedChar(italicText);
+            }
+
+            // No closing found, treat as text
+            _buffer.Append('*').Append(italicText);
+            return true;
+        }
+
+        // Underscores between word characters are literal, not emphasis delimiters.
+        if (PeekAhead(0) == '_' && PrecededByWordCharacter())
+        {
+            return false;
+        }
+
         // Check for ___ (bold italic with underscores), but not four or more.
-        // Only opens bold italic when not preceded by a word character.
-        if (PeekAhead(0) == '_' && PeekAhead(1) == '_' && PeekAhead(2) == '_' && PeekAhead(3) != '_'
-            && !PrecededByWordCharacter())
+        if (PeekAhead(0) == '_' && PeekAhead(1) == '_' && PeekAhead(2) == '_' && PeekAhead(3) != '_')
         {
             await EmitTextAsync();
             Read();
@@ -100,32 +154,6 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             return true;
         }
 
-        // Check for **
-        if (PeekAhead(0) == '*' && PeekAhead(1) == '*')
-        {
-            await EmitTextAsync();
-            Read();
-            Read();
-
-            // Read bold text until closing **
-            var boldText = new StringBuilder();
-            while (Peek() != -1)
-            {
-                if (PeekAhead(0) == '*' && PeekAhead(1) == '*')
-                {
-                    Read();
-                    Read();
-                    await _onToken(new MarkdownToken(MarkdownTokenType.Bold, boldText.ToString()));
-                    return true;
-                }
-                AppendEscapedChar(boldText);
-            }
-
-            // No closing found, treat as text
-            _buffer.Append("**").Append(boldText);
-            return true;
-        }
-
         // Handle __bold__ syntax
         if (PeekAhead(0) == '_' && PeekAhead(1) == '_')
         {
@@ -149,42 +177,30 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             return true;
         }
 
-        // Check for single *
-        if (PeekAhead(0) == '*')
-        {
-            await EmitTextAsync();
-            Read();
-
-            // Read italic text until closing *
-            var italicText = new StringBuilder();
-            while (Peek() != -1)
-            {
-                if (Peek() == '*')
-                {
-                    Read();
-                    await _onToken(new MarkdownToken(MarkdownTokenType.Italic, italicText.ToString()));
-                    return true;
-                }
-                AppendEscapedChar(italicText);
-            }
-
-            // No closing found, treat as text
-            _buffer.Append('*').Append(italicText);
-            return true;
-        }
-
         // Handle _italic_ syntax
         if (PeekAhead(0) == '_' && PeekAhead(1) != '_')
         {
             await EmitTextAsync();
             Read();
             var italicText = new StringBuilder();
-            while (Peek() != -1 && Peek() != '_')
+            while (Peek() != -1)
             {
-                AppendEscapedChar(italicText);
-            }
-            if (Peek() == '_')
-            {
+                if (Peek() != '_')
+                {
+                    AppendEscapedChar(italicText);
+                    continue;
+                }
+                // An underscore flanked by word characters on both sides cannot close
+                // emphasis (CommonMark: such a run is both-flanking and not followed by
+                // punctuation), so it stays literal inside the open emphasis.
+                if (italicText.Length > 0
+                    && char.IsLetterOrDigit(italicText[italicText.Length - 1])
+                    && char.IsLetterOrDigit((char)PeekAhead(1)))
+                {
+                    Read();
+                    italicText.Append('_');
+                    continue;
+                }
                 Read();
                 await _onToken(new MarkdownToken(MarkdownTokenType.Italic, italicText.ToString()));
                 return true;

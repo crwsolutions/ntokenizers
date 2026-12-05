@@ -197,6 +197,40 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     }
 
     [Fact]
+    public void TestUnderscoreInsideWordDoesNotStartEmphasisOrConsumeFollowingBlockquote()
+    {
+        var markdown = "IQ3_S\n\n> Forfait";
+        var (tokens, text) = Tokenize(markdown);
+
+        Assert.Equal(markdown, text);
+        Assert.Contains(tokens, token => token.TokenType == MarkdownTokenType.Text && token.Value == "IQ3_S");
+        Assert.DoesNotContain(tokens, token => token.TokenType == MarkdownTokenType.Italic);
+        Assert.Contains(tokens, token => token.TokenType == MarkdownTokenType.Blockquote);
+    }
+
+    [Theory]
+    [InlineData("a_value_", null, "a_value_")]
+    [InlineData("1_value_", null, "1_value_")]
+    [InlineData("a__value__", null, "a__value__")]
+    [InlineData("a___value___", null, "a___value___")]
+    [InlineData("\\__value_", null, "__value_")]
+    [InlineData("\\*_value_", "Italic", "*value")]
+    [InlineData("\\~_value_", "Italic", "~value")]
+    [InlineData("\\^_value_", "Italic", "^value")]
+    [InlineData("\\*__value__", "Bold", "*value")]
+    [InlineData("\\~___value___", "BoldItalic", "~value")]
+    public void TestUnderscoreEmphasisDependsOnPrecedingCharacter(string markdown, string? expectedEmphasisType, string expectedText)
+    {
+        var (tokens, _) = Tokenize(markdown);
+
+        Assert.Equal(expectedText, TokenText(tokens));
+        var actualEmphasisType = tokens
+            .SingleOrDefault(token => token.TokenType is MarkdownTokenType.Italic or MarkdownTokenType.Bold or MarkdownTokenType.BoldItalic)
+            ?.TokenType.ToString();
+        Assert.Equal(expectedEmphasisType, actualEmphasisType);
+    }
+
+    [Fact]
     public void TestBoldItalicText()
     {
         var markdown = "***bold italic text***";
