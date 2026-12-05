@@ -44,6 +44,11 @@ The tokenizer preserves content exactly as it appears in the input:
 
 - **Entity and character references are not decoded.** Named, decimal, and hex references (for example `&ouml;`, `&#123;`, `&#x41;`) are rendered as literal text with the `&` escaped to `&amp;`. This applies to body text, code blocks, indented code, and `href`/`title` attributes.
 
+### Emphasis
+
+- **Emphasis is not nested.** A delimiter run always closes at the first matching delimiter it finds, so nested constructs render flattened (for example `_(_foo_)_`, which the spec renders as `<em>(<em>foo</em>)</em>`).
+- **Multi-run underscore pairing is not supported.** Runs of two or more underscores pair greedily: the first matching run closes the emphasis, and underscore runs adjacent to a word character stay literal (for example `__foo, __bar__, baz__`).
+
 ### Links
 
 - **Newlines in link URLs are not rejected.** A URL containing a newline still produces a link.
@@ -68,7 +73,7 @@ The following CommonMark features are intentionally not supported due to the str
 
 ## Conformance status
 
-As of this release, **176 of the 652** [CommonMark 0.31.2 spec examples](https://spec.commonmark.org/0.31.2/) produce byte-identical output through `MarkdownConverter.ToHtml()`.
+As of this release, **188 of the 652** [CommonMark 0.31.2 spec examples](https://spec.commonmark.org/0.31.2/) produce byte-identical output through `MarkdownConverter.ToHtml()`.
 
 The repository contains a read-only conformance monitor, `tests/NTokenizers.Tests.ToHtml.CommonMark.Compliance`, that tracks how far the converter is from full conformance. Failing tests there are expected until the corresponding feature is implemented; the suite must never be modified, only the converter.
 
