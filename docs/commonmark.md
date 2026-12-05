@@ -62,7 +62,7 @@ The tokenizer preserves content exactly as it appears in the input:
 ### Lists
 
 - **Any ordered list marker may interrupt a paragraph.** Any start number (not only `1.`) starts a list instead of lazy-continuing the open paragraph (spec example 303).
-- **A list marker line ends a blockquote.** The marker interrupts the quoted paragraph, so the quote closes and the list is parsed in the outer scope.
+- **A list marker line without a quote prefix ends a blockquote** and the list is parsed in the outer scope. A prefixed marker line stays inside the quote: it interrupts the quoted paragraph and opens the list within the quote's sub-document.
 
 ## Unsupported CommonMark features
 

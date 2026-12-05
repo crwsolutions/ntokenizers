@@ -261,6 +261,75 @@ public class BlockQuotesTests
             html);
     }
 
+    // Issue #73: a quoted list is one block inside the quote: a single <blockquote> holds
+    // the whole <ol> (and, for the differently-kinded indented marker line, a following
+    // <ul>). The list no longer splits the quote line-by-line into separate one-item
+    // quotes, so the renderer no longer cuts the quote border between items.
+    [Fact]
+    public void QuotedListIsOneBlock()
+    {
+        var input = "> 1. First item\n> 2. Second item\n>    - Nested bullet";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal(
+            "<blockquote>\n" +
+            "<ol>\n" +
+            "<li>First item</li>\n" +
+            "<li>Second item</li>\n" +
+            "</ol><ul>\n" +
+            "<li>Nested bullet</li>\n" +
+            "</ul></blockquote>",
+            html);
+    }
+
+    // Issue #73: two genuinely separate quoted lists (separated by a blank line) render as
+    // two blockquotes. The stream is distinguishable from one quoted list split over lines
+    // (QuotedListIsOneBlock): the split emission produced identical streams for both shapes.
+    [Fact]
+    public void SeparateQuotedListsAreSeparateBlockquotes()
+    {
+        var input = "> 1. First item\n\n> 2. Second item";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal(
+            "<blockquote>\n" +
+            "<ol>\n" +
+            "<li>First item</li>\n" +
+            "</ol></blockquote>\n" +
+            "<blockquote>\n" +
+            "<ol>\n" +
+            "<li value=\"2\">Second item</li>\n" +
+            "</ol></blockquote>",
+            html);
+    }
+
+    // Issue #73: a list marker line that carries the quote prefix interrupts the quoted
+    // paragraph inside the quote (the paragraph closes, the list opens within the same
+    // blockquote).
+    [Fact]
+    public void ListItemInterruptsQuotedParagraph()
+    {
+        var input = "> intro\n> 1. a\n> 2. b";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal(
+            "<blockquote>\n" +
+            "<p>intro</p>\n" +
+            "<ol>\n" +
+            "<li>a</li>\n" +
+            "<li>b</li>\n" +
+            "</ol></blockquote>",
+            html);
+    }
+
+    // Issue #73: a heading line that carries the quote prefix stays inside the quote (the
+    // prefix decides membership, never the remainder); the open quoted paragraph closes
+    // before the heading.
+    [Fact]
+    public void HeadingContinuationLineStaysInQuote()
+    {
+        var input = "> foo\n> # bar";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal("<blockquote>\n<p>foo</p>\n<h1>bar</h1>\n</blockquote>", html);
+    }
+
     [Fact]
     public void Example_252()
     {
