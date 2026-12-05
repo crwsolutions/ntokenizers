@@ -38,12 +38,6 @@ internal class InlineMarkdownTokenWriter : BaseHtmlWriter
                 await writer.WriteAsync("</em></strong>");
                 break;
 
-            case MarkdownTokenType.Emphasis:
-                await writer.WriteAsync("<em>");
-                await WriteValueAsync(writer, value);
-                await writer.WriteAsync("</em>");
-                break;
-
             case MarkdownTokenType.CodeInline:
                 await writer.WriteAsync("<code>");
                 await writer.WriteAsync(EscapeHtml(value));
