@@ -116,7 +116,7 @@ When using the document methods (`ToHtmlDocument*`), the output includes:
 - `<!DOCTYPE html>` declaration
 - `<html lang="en">` root element with a fixed `<title>Converted Markdown</title>`
 - `<head>` with charset, viewport meta tags
-- Embedded CSS styles for headings, code blocks, tables, blockquotes, and more
+- Embedded CSS styles for headings, code blocks, tables, blockquotes, custom containers (with the built-in callout palettes documented on the [CommonMark Compliance](/ntokenizers/commonmark) page), and more
 - A JavaScript `copyCode()` function for copy-to-clipboard support on code blocks; the button text switches to `Copied!` for 1.5 seconds after a successful copy
 - `<body>` wrapping the converted Markdown content
 

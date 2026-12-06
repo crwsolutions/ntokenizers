@@ -46,7 +46,7 @@ ToHtml output deviations (each is annotated with a `// Deviation:` comment next 
 - **Footnotes (extension)**
   - Footnotes are not a CommonMark feature (the spec has no footnote examples). The tokenizer recognizes the GFM/Pandoc-style extension: `[^id]` references and `[^id]: content` definitions. Nothing is buffered: a reference renders as an anchor immediately and is never resolved, so a dangling reference (no definition in the stream) still emits its anchor and simply does not navigate; a definition renders in place, as its token arrives (`<p class="footnote" id="fn-id">`), never held back for an end-of-stream section.
 - **Custom containers (extension)**
-  - Custom containers (`::: name` fenced divs) are not a CommonMark feature. A `::: name` line opens a container block whose content is parsed as markdown (including nested containers) until the closing `:::` line (a line that is exactly `:::` after up to three columns of indentation); the ToHtml writer renders `<div class="tok-container tok-container-{name}">…</div>`. The closing fence emits no token; an unclosed container runs to end of stream; a stray bare `:::` is literal text.
+  - Custom containers (`::: name` fenced divs) are not a CommonMark feature. A `::: name` line opens a container block whose content is parsed as markdown (including nested containers) until the closing `:::` line (a line that is exactly `:::` after up to three columns of indentation); the ToHtml writer renders `<div class="tok-container tok-container-{name}">…</div>` with the name class lowercased (built-in callout palettes match any case). The closing fence emits no token; an unclosed container runs to end of stream; a stray bare `:::` is literal text.
 
 ### Unsupported CommonMark features
 

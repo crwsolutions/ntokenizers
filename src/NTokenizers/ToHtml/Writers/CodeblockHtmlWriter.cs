@@ -249,6 +249,12 @@ internal class CodeblockHtmlWriter : BaseHtmlWriter, IAdditionalCssWriter
         bob.AppendLine(".tok-container { margin: 16px 0; padding: 10px 16px; border-left: 4px solid #d0d7de; border-radius: 6px; background-color: #f6f8fa; }");
         bob.AppendLine(".tok-container > :first-child { margin-top: 0; }");
         bob.AppendLine(".tok-container > :last-child { margin-bottom: 0; }");
+        bob.AppendLine("/* Callout palettes: the container class is lowercased, so these match any case. */");
+        bob.AppendLine(".tok-container-note, .tok-container-info { border-left-color: #0969da; background-color: #ddf4ff; }");
+        bob.AppendLine(".tok-container-tip, .tok-container-hint { border-left-color: #1a7f3d; background-color: #dafbe1; }");
+        bob.AppendLine(".tok-container-important { border-left-color: #8250df; background-color: #fbefff; }");
+        bob.AppendLine(".tok-container-warning, .tok-container-caution { border-left-color: #9a6700; background-color: #fff8c5; }");
+        bob.AppendLine(".tok-container-danger, .tok-container-error { border-left-color: #cf222e; background-color: #ffebe9; }");
         bob.AppendLine();
 
         bob.AppendLine("/* === Document layout === */");

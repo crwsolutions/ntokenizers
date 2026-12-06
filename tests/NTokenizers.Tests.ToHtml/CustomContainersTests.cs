@@ -139,9 +139,30 @@ public class CustomContainersTests
     }
 
     [Fact]
+    public void ContainerClassIsLowercasedForPaletteMatching()
+    {
+        // The built-in callout palettes target lowercased classes, so the writer
+        // normalizes the container name (fence language ids follow the same precedent).
+        var input = "::: Warning\nCareful!\n:::";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal("<div class=\"tok-container tok-container-warning\">\n<p>Careful!</p>\n</div>", html);
+    }
+
+    [Fact]
     public void CssIncludesContainerStyles()
     {
         var css = MarkdownConverter.GetCss();
         Assert.Contains(".tok-container", css);
+    }
+
+    [Fact]
+    public void CssIncludesCalloutPalettes()
+    {
+        var css = MarkdownConverter.GetCss();
+        Assert.Contains(".tok-container-note, .tok-container-info", css);
+        Assert.Contains(".tok-container-tip, .tok-container-hint", css);
+        Assert.Contains(".tok-container-important", css);
+        Assert.Contains(".tok-container-warning, .tok-container-caution", css);
+        Assert.Contains(".tok-container-danger, .tok-container-error", css);
     }
 }

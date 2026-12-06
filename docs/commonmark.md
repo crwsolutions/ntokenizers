@@ -83,6 +83,18 @@ Custom containers — `::: name` fenced divs (Markdown Extra, Obsidian callouts,
 - **A container is a block.** `::: name` opens a container whose content — paragraphs, lists, nested containers — is parsed as markdown until the closing `:::` line. The ToHtml converter renders `<div class="tok-container tok-container-{name}">…</div>`, closing the div when the content ends.
 - **The closing fence emits nothing.** The closing `:::` line (a line that is exactly `:::` after up to three columns of indentation) closes the container opened at the same level; it renders no markup of its own. `::: ... :::` pairs nest, and an unclosed container runs to end of stream.
 - **A bare `:::` never opens a container.** Only a named line opens one; a stray bare `:::` renders as literal text.
+- **Built-in callout palettes.** The embedded CSS colors the named admonition groups:
+
+  | Container names | Palette |
+  |---|---|
+  | `note`, `info` | blue |
+  | `tip`, `hint` | green |
+  | `important` | purple |
+  | `warning`, `caution` | yellow |
+  | `danger`, `error` | red |
+  | any other name | neutral gray |
+
+  The class name is lowercased, so `::: Note`, `::: NOTE` and `::: note` all render with the same palette.
 
 ## Unsupported CommonMark features
 

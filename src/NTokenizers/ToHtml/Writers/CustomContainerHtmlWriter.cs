@@ -5,7 +5,8 @@ namespace NTokenizers.ToHtml.Writers;
 
 /// <summary>
 /// Writer for custom container tokens. Writes the <c>&lt;div class="tok-container
-/// tok-container-{name}"&gt;</c> container and dispatches the container content through the
+/// tok-container-{name}"&gt;</c> container (the name class is lowercased, so the built-in
+/// callout palettes match regardless of case) and dispatches the container content through the
 /// shared <see cref="MarkdownBlockTokenDispatcher"/>, so the content (a full markdown
 /// sub-document: paragraphs, block constructs, and nested containers) renders exactly like
 /// top-level content. The closing <c>&lt;/div&gt;</c> is written when the content
@@ -21,7 +22,8 @@ internal sealed class CustomContainerHtmlWriter : AbstractMetadataToHtmlWriter<C
     internal override async Task WriteContentAsync(CustomContainerMetadata metadata, TextWriter writer, CancellationToken ct = default)
     {
         var dispatcher = new MarkdownBlockTokenDispatcher();
-        await writer.WriteAsync($"<div class=\"tok-container tok-container-{BaseHtmlWriter.EscapeHtml(metadata.Name)}\">\n");
+        var cssClass = metadata.Name.ToLowerInvariant();
+        await writer.WriteAsync($"<div class=\"tok-container tok-container-{BaseHtmlWriter.EscapeHtml(cssClass)}\">\n");
 
         // Content tokens arrive in stream order as the container is tokenized; each dispatch
         // is awaited before the next token arrives.
