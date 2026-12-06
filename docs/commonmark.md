@@ -35,6 +35,10 @@ The tokenizer preserves content exactly as it appears in the input:
 - **Indented closing fences are not recognized.** A closing fence line indented with spaces (`  ````) does not close the block.
 - **Code spans preserve surrounding whitespace.** CommonMark trims a single leading and trailing space from a code span when both ends have spaces; this output keeps the whitespace as written.
 
+### Typographic replacements
+
+- **Typographic abbreviations are replaced.** `(c)`/`(C)` renders as ©, `(r)`/`(R)` as ®, `(tm)`/`(TM)` as ™, `(p)`/`(P)` as §, and `+-` as ±. The CommonMark spec renders all of these sequences as literal text.
+
 ### Raw HTML
 
 - **Inline pass-through only.** A `<` followed by a letter, `/`, `!` or `?` starts a raw-HTML span that is emitted verbatim up to the first `>`. Tag structure is not validated, Markdown inside attribute text still parses, and newlines inside a paragraph become `<br/>`.
