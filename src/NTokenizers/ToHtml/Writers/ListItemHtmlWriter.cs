@@ -11,12 +11,6 @@ internal sealed class ListItemHtmlWriter : AbstractMetadataToHtmlWriter<ListItem
 {
     private MarkdownTokenType _lastTokenType;
     private bool _hasContent;
-    private readonly bool _inlineOnly;
-
-    internal ListItemHtmlWriter(bool inlineOnly = false)
-    {
-        _inlineOnly = inlineOnly;
-    }
 
     internal override void WriteAdditionalCss(StringBuilder css)
     {
@@ -26,7 +20,6 @@ internal sealed class ListItemHtmlWriter : AbstractMetadataToHtmlWriter<ListItem
     internal override async Task WriteContentAsync(ListItemMetadata metadata, TextWriter writer, CancellationToken ct = default)
     {
         var dispatcher = new MarkdownBlockTokenDispatcher();
-        var inlineWriter = new InlineMarkdownTokenWriter();
         await writer.WriteAsync("<li>");
 
         // Item content tokens arrive in stream order; each dispatch is awaited before the
@@ -39,23 +32,7 @@ internal sealed class ListItemHtmlWriter : AbstractMetadataToHtmlWriter<ListItem
             }
             _hasContent = true;
             _lastTokenType = token.TokenType;
-            if (_inlineOnly)
-            {
-                if (token.TokenType is MarkdownTokenType.ListStart or MarkdownTokenType.ListEnd)
-                {
-                    return;
-                }
-                if (token.TokenType is MarkdownTokenType.UnorderedListItem or MarkdownTokenType.OrderedListItem)
-                {
-                    await writer.WriteAsync("</li><li>");
-                    return;
-                }
-                await inlineWriter.WriteTokenAsync(token, writer, ct);
-            }
-            else
-            {
-                await dispatcher.WriteTokenAsync(token, writer, ct);
-            }
+            await dispatcher.WriteTokenAsync(token, writer, ct);
         });
 
         await dispatcher.FlushPendingBlockBreak(writer, ct);

@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFrameworks>netstandard2.0</TargetFrameworks>
@@ -9,7 +9,7 @@
 
 		<!-- NuGet package metadata -->
 		<PackageId>NTokenizers</PackageId>
-		<Version>10.0.0</Version>
+		<Version>10.0.0-local.2</Version>
 		<Authors>crwsolutions</Authors>
 		<Copyright>(c) crwsolutions</Copyright>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -21,7 +21,7 @@
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageProjectUrl>https://crwsolutions.github.io/ntokenizers</PackageProjectUrl>
 		<Title>NTokenizers</Title>
-		<PackageReleaseNotes>BREAKING: removed MarkdownTokenType.Emphasis. No tokenizer ever emitted it; single-delimiter emphasis is emitted as MarkdownTokenType.Italic (also Bold/BoldItalic). Fixed #73: a list inside a blockquote is no longer split line-by-line into one Blockquote token per source line; the quoted list is part of the blockquote's sub-document (a single Blockquote token carrying ListStart, the items and ListEnd), and separate quoted lists remain separate Blockquote tokens.</PackageReleaseNotes>
+		<PackageReleaseNotes>BREAKING: removed MarkdownTokenType.Emphasis. No tokenizer ever emitted it; single-delimiter emphasis is emitted as MarkdownTokenType.Italic (also Bold/BoldItalic). Fixed #73: a list inside a blockquote is no longer split line-by-line into one Blockquote token per source line; the quoted list is part of the blockquote's sub-document (a single Blockquote token carrying ListStart, the items and ListEnd), and separate quoted lists remain separate Blockquote tokens. Quoted list items are now full sub-documents: nested lists nest inside their parent item and following items continue the same list.</PackageReleaseNotes>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<PackageIcon>icon.png</PackageIcon>
 	</PropertyGroup>
