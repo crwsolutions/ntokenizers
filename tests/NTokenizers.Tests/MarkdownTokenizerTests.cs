@@ -1213,4 +1213,151 @@ Visit [Google](https://google.com) for more.";
         Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Heading);
         Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Text && t.Value.StartsWith("Text"));
     }
+
+    [Fact]
+    public void TestFootnoteReferenceInline()
+    {
+        var markdown = "See note[^1].";
+        var (tokens, text) = Tokenize(markdown);
+        // A paragraph with an inline footnote reference: PStart, text words, reference,
+        // text, PEnd (the text before the reference is emitted word by word, like any
+        // other paragraph text).
+        Assert.Equal(6, tokens.Count);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("See ", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
+        Assert.Equal("note", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.FootnoteReference, tokens[3].TokenType);
+        Assert.Equal("1", tokens[3].Value);
+        Assert.IsType<FootnoteMetadata>(tokens[3].Metadata);
+        Assert.Equal("1", ((FootnoteMetadata)tokens[3].Metadata!).Id);
+        Assert.Equal(MarkdownTokenType.Text, tokens[4].TokenType);
+        Assert.Equal(".", tokens[4].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[5].TokenType);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteReferenceWordIdentifier()
+    {
+        var markdown = "See[^note-a_1].";
+        var (tokens, text) = Tokenize(markdown);
+        var reference = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.FootnoteReference);
+        Assert.Equal("note-a_1", reference.Value);
+        Assert.Equal("note-a_1", ((FootnoteMetadata)reference.Metadata!).Id);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteReferenceRequiresNonEmptyId()
+    {
+        var markdown = "[^] not a reference";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.FootnoteReference);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteReferenceWithSpaceIsNotAReference()
+    {
+        var markdown = "[^a b]";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.FootnoteReference);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteReferenceFollowedByParenIsALink()
+    {
+        var markdown = "[^a](url)";
+        var (tokens, text) = Tokenize(markdown);
+        // "[^a](url)" is a link attempt (the ']' is followed by '('), not a reference.
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.FootnoteReference);
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Link);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteDefinitionSimple()
+    {
+        var markdown = "[^1]: the note";
+        var (tokens, text) = Tokenize(markdown);
+        // A definition is a standalone block: one token, no paragraph wrapper.
+        var definition = Assert.Single(tokens);
+        Assert.Equal(MarkdownTokenType.FootnoteDefinition, definition.TokenType);
+        Assert.Equal("the note", definition.Value);
+        Assert.IsType<FootnoteMetadata>(definition.Metadata);
+        Assert.Equal("1", ((FootnoteMetadata)definition.Metadata!).Id);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteDefinitionMultiLineContent()
+    {
+        var markdown = "[^1]: first\nsecond\n\npara";
+        var (tokens, text) = Tokenize(markdown);
+        // The definition spans its continuation lines (joined with '\n') and ends at the
+        // blank line; the following paragraph is tokenized as usual.
+        Assert.Equal(4, tokens.Count);
+        Assert.Equal(MarkdownTokenType.FootnoteDefinition, tokens[0].TokenType);
+        Assert.Equal("first\nsecond", tokens[0].Value);
+        Assert.Equal("1", ((FootnoteMetadata)tokens[0].Metadata!).Id);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[1].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
+        Assert.Equal("para", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[3].TokenType);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteDefinitionWordIdentifier()
+    {
+        var markdown = "[^note]: a remark";
+        var (tokens, text) = Tokenize(markdown);
+        var definition = Assert.Single(tokens);
+        Assert.Equal(MarkdownTokenType.FootnoteDefinition, definition.TokenType);
+        Assert.Equal("a remark", definition.Value);
+        Assert.Equal("note", ((FootnoteMetadata)definition.Metadata!).Id);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteDefinitionStopsAtNextDefinition()
+    {
+        var markdown = "[^a]: one\n[^b]: two";
+        var (tokens, text) = Tokenize(markdown);
+        // A definition line ends the previous definition; both are separate tokens.
+        Assert.Equal(2, tokens.Count);
+        Assert.Equal(MarkdownTokenType.FootnoteDefinition, tokens[0].TokenType);
+        Assert.Equal("one", tokens[0].Value);
+        Assert.Equal("a", ((FootnoteMetadata)tokens[0].Metadata!).Id);
+        Assert.Equal(MarkdownTokenType.FootnoteDefinition, tokens[1].TokenType);
+        Assert.Equal("two", tokens[1].Value);
+        Assert.Equal("b", ((FootnoteMetadata)tokens[1].Metadata!).Id);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteDefinitionInsideBlockquoteStripsMarkers()
+    {
+        var markdown = "> [^1]: quoted note\n> continued";
+        var (tokens, text) = Tokenize(markdown);
+        // Inside a quote the definition is recognized after the marker strip, and the
+        // markers are stripped from the content lines as well.
+        var definition = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.FootnoteDefinition);
+        Assert.Equal("quoted note\ncontinued", definition.Value);
+        Assert.Equal("1", ((FootnoteMetadata)definition.Metadata!).Id);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestFootnoteReferenceAndDefinitionTogether()
+    {
+        var markdown = "Text[^1]\n\n[^1]: note";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.FootnoteReference && t.Value == "1");
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.FootnoteDefinition && t.Value == "note");
+        Assert.Equal(markdown, text);
+    }
 }

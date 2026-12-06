@@ -68,6 +68,14 @@ The tokenizer preserves content exactly as it appears in the input:
 - **Any ordered list marker may interrupt a paragraph.** Any start number (not only `1.`) starts a list instead of lazy-continuing the open paragraph (spec example 303).
 - **A list marker line without a quote prefix ends a blockquote** and the list is parsed in the outer scope. A prefixed marker line stays inside the quote: it interrupts the quoted paragraph and opens the list within the quote's sub-document.
 
+### Footnotes (extension)
+
+Footnotes are not a CommonMark feature — the spec has no footnote examples, so there is no compliance impact — but the tokenizer recognizes the GFM/Pandoc-style extension (`[^id]` references and `[^id]: content` definitions) and the ToHtml converter renders it while streaming. Nothing is ever buffered: both references and definitions are written as their tokens arrive:
+
+- **References are anchors, not resolved links.** A `[^id]` reference renders immediately as `<sup class="tok-footnote"><a href="#fn-id">[id]</a></sup>`. Resolution is left to the browser, which resolves fragment anchors at render time. A dangling reference (one whose definition never appears) still emits its anchor; it simply does not navigate.
+- **Definitions render in place, as they arrive.** Each definition is written where its token arrives as `<p class="footnote" id="fn-id">…</p>`. The stream can go on forever, so definitions are never held back for an end-of-collection section.
+- **Recognition is shape-based.** An identifier is a non-empty run of letters, digits, `-`, and `_`. A reference is recognized anywhere inline (a `]` followed by `(` makes it a link instead); a definition is recognized only at a line start (up to three columns of indentation), can interrupt an open paragraph, and its content spans continuation lines until a blank line or the next definition line. Inside a blockquote the quote markers are stripped from the definition and its content.
+
 ## Unsupported CommonMark features
 
 The following CommonMark features are intentionally not supported due to the streaming architecture:

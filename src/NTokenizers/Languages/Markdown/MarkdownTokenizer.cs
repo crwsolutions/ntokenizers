@@ -720,8 +720,182 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         if (await TryParseListItemAsync()) return true;
         if (await TryParseCodeFence()) return true;
         if (await TryParseCustomContainerAsync()) return true;
+        if (await TryParseFootnoteDefinitionAsync()) return true;
         if (await TryParseTableAsync()) return true;
         return false;
+    }
+
+    /// <summary>
+    /// Attempts to parse a footnote definition <c>[^id]: content</c> at the current
+    /// (line-start) position and emits a FootnoteDefinition token whose metadata carries
+    /// the identifier and whose value is the definition content. The content spans the
+    /// rest of the line plus continuation lines, and ends at a blank line or the next
+    /// definition line; line endings within the content are kept as '\n'. The identifier
+    /// is a non-empty run of letters, digits, '-' and '_'; anything else leaves the line
+    /// to the regular grammar. Inside a blockquote the definition is recognized after the
+    /// quote markers are stripped (the decision table runs first) and the markers are
+    /// stripped from the content lines as well.
+    /// </summary>
+    private async Task<bool> TryParseFootnoteDefinitionAsync()
+    {
+        if (PeekAhead(0) != '[' || PeekAhead(1) != '^') return false;
+
+        // Scan "[^id]:" without consuming it.
+        var id = new StringBuilder();
+        int pos = 2;
+        while (true)
+        {
+            char c = PeekAhead(pos);
+            if (c == ']') break;
+            if (!BaseMarkdownTokenizer.IsFootnoteIdChar(c)) return false;
+            id.Append(c);
+            pos++;
+        }
+        if (id.Length == 0 || PeekAhead(pos + 1) != ':') return false;
+
+        await EmitTextAsync();
+
+        // Consume "[^id]:" and the spaces/tabs between the colon and the content
+        // (decoration, like the list marker's trailing space).
+        for (int i = 0; i <= pos + 1; i++)
+        {
+            Read();
+        }
+        while (Peek() == ' ' || Peek() == '\t')
+        {
+            Read();
+        }
+
+        // Read the content: the first line, then each following line until a blank line
+        // or the next definition line ends the definition. The lines are read raw (quote
+        // markers included) and stripped in one pass at the end.
+        var content = new StringBuilder();
+        ReadFootnoteDefinitionLine(content);
+
+        while (true)
+        {
+            if (!TryConsumeFootnoteDefinitionLineEnding()) break; // end of stream
+            // A blank line or the next definition line ends the definition; the content
+            // stops at the last content line (the line ending just consumed is not part
+            // of the value).
+            if (IsFootnoteDefinitionTerminator()) break;
+            content.Append('\n');
+            ReadFootnoteDefinitionLine(content);
+        }
+
+        await _onToken(new MarkdownToken(MarkdownTokenType.FootnoteDefinition,
+            StripQuoteMarkersFromLines(content.ToString(), _depth),
+            new FootnoteMetadata(id.ToString())));
+        return true;
+    }
+
+    // Reads one line of footnote definition content into the builder, up to (not including)
+    // the line ending or end of stream.
+    private void ReadFootnoteDefinitionLine(StringBuilder content)
+    {
+        while (true)
+        {
+            int peek = Peek();
+            if (peek == -1 || peek == '\n' || peek == '\r') break;
+            content.Append((char)Read());
+        }
+    }
+
+    // Consumes the line ending ('\n' or '\r\n') at the current position. Returns false at
+    // end of stream.
+    private bool TryConsumeFootnoteDefinitionLineEnding()
+    {
+        if (Peek() == '\r') Read();
+        if (Peek() == '\n')
+        {
+            Read();
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Reports whether the line at the current position ends a footnote definition: a blank
+    /// line (possibly carrying quote markers) or the start of the next definition line. The
+    /// line is examined without consuming it: when this tokenizer runs inside a blockquote,
+    /// this level's marker chain is skipped first (as the decision table would strip it), so
+    /// a prefixed definition line or a prefixed blank quote line terminates the definition.
+    /// </summary>
+    private bool IsFootnoteDefinitionTerminator()
+    {
+        int pos = 0;
+        for (int level = 0; level < _depth; level++)
+        {
+            int column = 0;
+            while (column < 4 && (PeekAhead(pos) == ' ' || PeekAhead(pos) == '\t'))
+            {
+                column += PeekAhead(pos) == '\t' ? 4 - (column % 4) : 1;
+                pos++;
+            }
+            if (column >= 4 || PeekAhead(pos) != '>') break;
+            pos++; // '>'
+            if (PeekAhead(pos) == ' ') pos++;
+        }
+
+        char c = PeekAhead(pos);
+        if (c == '\n' || c == '\r') return true; // a blank line
+
+        if (c == '[' && PeekAhead(pos + 1) == '^')
+        {
+            int scan = pos + 2;
+            while (BaseMarkdownTokenizer.IsFootnoteIdChar(PeekAhead(scan))) scan++;
+            return scan > pos + 2 && PeekAhead(scan) == ']' && PeekAhead(scan + 1) == ':';
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Strips up to <paramref name="depth"/> blockquote marker chains (up to three columns
+    /// of spaces or tabs, then '<c>&gt;</c>', then an optional single space) from the start
+    /// of each line of definition content. A line that does not carry the full marker chain
+    /// is left untouched (a lazy continuation line). Line endings must already be
+    /// normalized to '\n'.
+    /// </summary>
+    private static string StripQuoteMarkersFromLines(string text, int depth)
+    {
+        if (depth == 0) return text;
+
+        var result = new StringBuilder(text.Length);
+        int lineStart = 0;
+        while (true)
+        {
+            int lineEnd = text.IndexOf('\n', lineStart);
+            if (lineEnd < 0) lineEnd = text.Length;
+            result.Append(StripQuoteMarkerChain(text, lineStart, lineEnd, depth));
+            if (lineEnd >= text.Length) break;
+            result.Append('\n');
+            lineStart = lineEnd + 1;
+        }
+        return result.ToString();
+    }
+
+    private static string StripQuoteMarkerChain(string text, int start, int end, int depth)
+    {
+        int pos = start;
+        for (int stripped = 0; stripped < depth; stripped++)
+        {
+            int markerStart = pos;
+            int column = 0;
+            while (pos < end && column < 4 && (text[pos] == ' ' || text[pos] == '\t'))
+            {
+                column += text[pos] == '\t' ? 4 - (column % 4) : 1;
+                pos++;
+            }
+            if (column >= 4 || pos >= end || text[pos] != '>')
+            {
+                pos = markerStart; // the line does not carry this level's marker: keep it as written
+                break;
+            }
+            pos++; // '>'
+            if (pos < end && text[pos] == ' ') pos++;
+        }
+        return text.Substring(pos, end - pos);
     }
 
     private async Task<bool> TryParseHeadingAsync()

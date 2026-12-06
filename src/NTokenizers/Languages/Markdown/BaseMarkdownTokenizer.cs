@@ -397,6 +397,53 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         return true;
     }
 
+    /// <summary>
+    /// Parses a footnote reference <c>[^id]</c> at the current position and emits a
+    /// FootnoteReference token whose value and metadata carry the identifier. The
+    /// identifier is a non-empty run of letters, digits, '-' and '_'; anything else (an
+    /// empty or invalid id, a missing ']' on the same line) leaves the '[' as literal
+    /// text. A ']' directly followed by '(' is a link attempt and is left to the link
+    /// parser, so "[^a](url)" parses as a link with the text "^a".
+    /// </summary>
+    internal async Task<bool> TryParseFootnoteReferenceAsync()
+    {
+        if (Peek() != '[' || PeekAhead(1) != '^') return false;
+
+        var id = new StringBuilder();
+        int pos = 2;
+        while (true)
+        {
+            char c = PeekAhead(pos);
+            if (c == ']')
+            {
+                if (PeekAhead(pos + 1) == '(') return false; // a link attempt, not a reference
+                break;
+            }
+            if (!IsFootnoteIdChar(c)) return false;
+            id.Append(c);
+            pos++;
+        }
+
+        if (id.Length == 0) return false;
+
+        await EmitTextAsync();
+        for (int i = 0; i <= pos; i++)
+        {
+            Read(); // consume "[^id]"
+        }
+
+        var idString = id.ToString();
+        await _onToken(new MarkdownToken(MarkdownTokenType.FootnoteReference, idString, new FootnoteMetadata(idString)));
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a character may appear in a footnote identifier: an ASCII letter, digit,
+    /// '-' or '_'.
+    /// </summary>
+    internal static bool IsFootnoteIdChar(char c) =>
+        (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c is '-' or '_';
+
     internal async Task<bool> TryParseImageAsync()
     {
         if (PeekAhead(0) != '!' || PeekAhead(1) != '[')
@@ -796,7 +843,7 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             case '`':
                 return await TryParseInlineCodeAsync();
             case '[':
-                return await TryParseLinkAsync();
+                return await TryParseFootnoteReferenceAsync() || await TryParseLinkAsync();
             case '!' when PeekAhead(1) == '[':
                 return await TryParseImageAsync();
             case ':':

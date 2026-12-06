@@ -201,11 +201,18 @@ internal sealed class MarkdownBlockTokenDispatcher : BaseHtmlWriter
                 break;
 
             case MarkdownTokenType.FootnoteDefinition:
+                // The definition is written where its token arrives: this library streams
+                // and the stream can go on forever, so definitions are never buffered for
+                // an end-of-stream section. The id is the anchor the references link to.
                 if (token.Metadata is FootnoteMetadata fnDefMeta)
                 {
-                    await writer.WriteAsync($"<sup id=\"fn-{fnDefMeta.Id}\">");
-                    await WriteValueAsync(writer, token.Value, null);
-                    await writer.WriteAsync("</sup>\n");
+                    await writer.WriteAsync($"<p class=\"footnote\" id=\"fn-{EscapeHtml(fnDefMeta.Id)}\">");
+                    await WriteValueAsync(writer, token.Value);
+                    await writer.WriteAsync("</p>");
+                    // A footnote definition is a block: a following block is separated from
+                    // it by a line break, written before that block and omitted at end of
+                    // stream.
+                    _pendingBlockBreak = true;
                 }
                 break;
 
