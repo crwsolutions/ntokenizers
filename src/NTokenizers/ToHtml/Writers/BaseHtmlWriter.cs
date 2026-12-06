@@ -8,7 +8,7 @@ internal class BaseHtmlWriter
     /// <summary>
     /// Escapes HTML special characters in the given value.
     /// </summary>
-    internal string EscapeHtml(string value)
+    internal static string EscapeHtml(string value)
     {
         return value
             .Replace("&", "&amp;")

@@ -31,8 +31,8 @@ public abstract class MarkdownTokenizerTestBase
     /// <summary>
     /// Tokenizes <paramref name="markdown"/> and flattens the whole token tree into a single
     /// list: every top-level token, plus every token delivered through inline token handlers
-    /// (headings, blockquotes, list items, indented code blocks, tables, and language code
-    /// blocks, recursively). Language code-block sub-tokens are consumed by no-op handlers
+    /// (headings, blockquotes, custom containers, list items, indented code blocks, tables,
+    /// and language code blocks, recursively). Language code-block sub-tokens are consumed by no-op handlers
     /// unless <paramref name="cssTokens"/> is supplied, in which case CSS sub-tokens are
     /// captured into it. The second item is the concatenated text of the token stream.
     /// </summary>
@@ -42,9 +42,10 @@ public abstract class MarkdownTokenizerTestBase
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(markdown));
 
         // Recursively consumes the inline tokens of every token. A token that carries
-        // markdown inline metadata (heading, blockquote, list item, indented code block,
-        // table) can itself contain markdown tokens - most importantly, a blockquote can nest
-        // another blockquote - so those handlers re-dispatch recursively to capture the whole
+        // markdown inline metadata (heading, blockquote, custom container, list item,
+        // indented code block, table) can itself contain markdown tokens - most importantly,
+        // a blockquote can nest another blockquote and a container can nest another container
+        // - so those handlers re-dispatch recursively to capture the whole
         // token tree in `tokens`; a flat registration would leave nested block content
         // unhandled. Language code-block metadata streams non-markdown tokens; a no-op
         // handler at every level lets the parser stream and discard that content (and avoids
@@ -64,6 +65,16 @@ public abstract class MarkdownTokenizerTestBase
             else if (token.Metadata is BlockquoteMetadata blockquoteMeta)
             {
                 await blockquoteMeta.ParseInlinesAsync(async t =>
+                {
+                    tokens.Add(t);
+                    await RegisterInlineHandlers(t, tokens, cssTokens);
+                });
+            }
+            else if (token.Metadata is CustomContainerMetadata containerMeta)
+            {
+                // Custom containers stream a full markdown sub-document (paragraphs, block
+                // constructs, and nested containers); re-dispatch recursively like blockquotes.
+                await containerMeta.ParseInlinesAsync(async t =>
                 {
                     tokens.Add(t);
                     await RegisterInlineHandlers(t, tokens, cssTokens);

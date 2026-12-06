@@ -245,6 +245,12 @@ internal class CodeblockHtmlWriter : BaseHtmlWriter, IAdditionalCssWriter
         bob.AppendLine(".footnote { font-size: 0.9em; }");
         bob.AppendLine();
 
+        bob.AppendLine("/* === Custom containers (::: name) === */");
+        bob.AppendLine(".tok-container { margin: 16px 0; padding: 10px 16px; border-left: 4px solid #d0d7de; border-radius: 6px; background-color: #f6f8fa; }");
+        bob.AppendLine(".tok-container > :first-child { margin-top: 0; }");
+        bob.AppendLine(".tok-container > :last-child { margin-bottom: 0; }");
+        bob.AppendLine();
+
         bob.AppendLine("/* === Document layout === */");
         bob.AppendLine("body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; line-height: 1.6; color: #24292E; }");
         bob.AppendLine(".markdown-document { max-width: 800px; margin: 0 auto; padding: 20px; }");
