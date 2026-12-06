@@ -70,10 +70,8 @@ public class BlockQuotesTests
     {
         var input = "> - foo\n- bar";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        // The list writer emits </li>\n</ul> with a baked-in newline, so there is no extra
-        // newline before the first </blockquote>.
         Assert.Equal(
-            "<blockquote>\n<ul>\n<li>foo</li>\n</ul></blockquote>\n" +
+            "<blockquote>\n<ul>\n<li>\n<p>foo</p>\n</li>\n</ul></blockquote>\n" +
             "<ul>\n<li>\n<p>bar</p>\n</li>\n</ul>",
             html);
     }
@@ -262,9 +260,10 @@ public class BlockQuotesTests
     }
 
     // Issue #73: a quoted list is one block inside the quote: a single <blockquote> holds
-    // the whole <ol> (and, for the differently-kinded indented marker line, a following
-    // <ul>). The list no longer splits the quote line-by-line into separate one-item
-    // quotes, so the renderer no longer cuts the quote border between items.
+    // the whole <ol>. The list no longer splits the quote line-by-line into separate
+    // one-item quotes, so the renderer no longer cuts the quote border between items.
+    // Issue #73 follow-up: quoted items are full sub-documents, so the indented bullet
+    // nests as a <ul> inside item 2 instead of a sibling list inside the quote.
     [Fact]
     public void QuotedListIsOneBlock()
     {
@@ -273,11 +272,11 @@ public class BlockQuotesTests
         Assert.Equal(
             "<blockquote>\n" +
             "<ol>\n" +
-            "<li>First item</li>\n" +
-            "<li>Second item</li>\n" +
-            "</ol><ul>\n" +
-            "<li>Nested bullet</li>\n" +
-            "</ul></blockquote>",
+            "<li>\n<p>First item</p>\n</li>\n" +
+            "<li>\n<p>Second item</p>\n" +
+            "<ul>\n<li>\n<p>Nested bullet</p>\n</li>\n</ul>\n" +
+            "</li>\n" +
+            "</ol></blockquote>",
             html);
     }
 
@@ -292,11 +291,11 @@ public class BlockQuotesTests
         Assert.Equal(
             "<blockquote>\n" +
             "<ol>\n" +
-            "<li>First item</li>\n" +
+            "<li>\n<p>First item</p>\n</li>\n" +
             "</ol></blockquote>\n" +
             "<blockquote>\n" +
             "<ol>\n" +
-            "<li value=\"2\">Second item</li>\n" +
+            "<li value=\"2\">\n<p>Second item</p>\n</li>\n" +
             "</ol></blockquote>",
             html);
     }
@@ -313,8 +312,8 @@ public class BlockQuotesTests
             "<blockquote>\n" +
             "<p>intro</p>\n" +
             "<ol>\n" +
-            "<li>a</li>\n" +
-            "<li>b</li>\n" +
+            "<li>\n<p>a</p>\n</li>\n" +
+            "<li>\n<p>b</p>\n</li>\n" +
             "</ol></blockquote>",
             html);
     }

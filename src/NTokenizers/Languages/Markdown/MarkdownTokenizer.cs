@@ -1130,8 +1130,14 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         }
     }
 
-    // Emits a list item token and streams its (single-line) content through the inline
-    // token handler pipe. The item token carries no value; the content follows as tokens.
+    // Emits a list item token and streams its content through the inline token handler
+    // pipe. The item token carries no value; the content follows as tokens. Inside a
+    // blockquote the content is a full markdown sub-document too: the marker-aware
+    // ListContentReader strips this level's quote markers at each line start, so
+    // continuation lines (indented to the item's content offset) become item content
+    // (a nested list nests inside the item), and lines that end the item (a sibling
+    // marker, a scope-ending blank line) are handed back to this tokenizer as their
+    // original source lines, prefix included, so the decision table strips them as usual.
     private async Task EmitListItemAsync(ListClassification item)
     {
         if (_depth == 0)
@@ -1190,15 +1196,52 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             return;
         }
 
+        // Inside a quote the tail handling is the same as at the top level (the leading
+        // scans may have buffered the marker's line tail; a blank tail is dropped so the
+        // reader's line tracking stays in sync), with the quote depth added so the reader
+        // strips this level's markers from the item's continuation lines.
+        int quotedContentOffset = GetListContentOffset(item);
+        bool quotedHasNormalizedTabPadding = _listItemHasNormalizedTabPadding;
+        _listItemHasNormalizedTabPadding = false;
+
+        bool quotedTailIsBlank = _lookaheadBuffer.Count > 0;
+        foreach (char buffered in _lookaheadBuffer)
+        {
+            if (buffered is not (' ' or '\t' or '\r' or '\n'))
+            {
+                quotedTailIsBlank = false;
+                break;
+            }
+        }
+
+        bool quotedStartsAtLineStart;
+        if (quotedTailIsBlank && !quotedHasNormalizedTabPadding)
+        {
+            _lookaheadBuffer.Clear();
+            quotedStartsAtLineStart = true;
+        }
+        else
+        {
+            quotedStartsAtLineStart = _lookaheadBuffer.Count > 0 && (_lookaheadBuffer.Peek() == '\r' || _lookaheadBuffer.Peek() == '\n');
+        }
+
+        var quotedReader = new ListContentReader(Reader, quotedContentOffset, Bob, quotedStartsAtLineStart, _depth);
+
+        // The item's content is a full markdown sub-document at depth 0: the reader has
+        // already stripped the quote markers, so no decision table runs here.
         if (item.Kind == ListKind.Unordered)
         {
             await _onToken(new MarkdownToken(MarkdownTokenType.UnorderedListItem, string.Empty,
-                new ListItemMetadata(item.Marker, () => InlineMarkdownTokenizer.Create(), Reader, Bob, _lookaheadBuffer)));
-            return;
+                new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0, dropClosingNewline: true, inListItemContent: true), quotedReader, Bob, _lookaheadBuffer)));
+        }
+        else
+        {
+            await _onToken(new MarkdownToken(MarkdownTokenType.OrderedListItem, string.Empty,
+                new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0, dropClosingNewline: true, inListItemContent: true), quotedReader, Bob, _lookaheadBuffer)));
         }
 
-        await _onToken(new MarkdownToken(MarkdownTokenType.OrderedListItem, string.Empty,
-            new OrderedListItemMetadata(item.Number, item.Marker, () => InlineMarkdownTokenizer.Create(), Reader, Bob, _lookaheadBuffer)));
+        quotedReader.Handoff(_lookaheadBuffer);
+        _listItemOwnsLineBreak = true;
     }
 
     private int GetListContentOffset(ListClassification item)

@@ -4,13 +4,17 @@ namespace NTokenizers.Markdown;
 
 /// <summary>
 /// Strips a list item's content indentation and returns sibling list markers to the parent
-/// tokenizer without consuming them as item content.
+/// tokenizer without consuming them as item content. Inside a blockquote it first strips
+/// the quote's marker chain at each line start (see <see cref="SkipBlockquotePrefix"/>),
+/// so the item's continuation lines are classified on their content, the way the
+/// decision table classifies them at the quote level.
 /// </summary>
 internal sealed class ListContentReader : TextReader
 {
     private readonly TextReader _inner;
     private readonly int _contentOffset;
     private readonly StringBuilder _faithful;
+    private readonly int _blockquoteDepth;
     private readonly Queue<ReadyCharacter> _ready = new();
     private readonly List<char> _handoff = new();
     private readonly Queue<char> _sourceReplay = new();
@@ -18,11 +22,12 @@ internal sealed class ListContentReader : TextReader
     private bool _afterCarriageReturn;
     private bool _scopeEnded;
 
-    internal ListContentReader(TextReader inner, int contentOffset, StringBuilder faithful, bool startsAtLineStart = false)
+    internal ListContentReader(TextReader inner, int contentOffset, StringBuilder faithful, bool startsAtLineStart = false, int blockquoteDepth = 0)
     {
         _inner = inner;
         _contentOffset = contentOffset;
         _faithful = faithful;
+        _blockquoteDepth = blockquoteDepth;
         _lineStart = startsAtLineStart;
     }
 
@@ -132,14 +137,14 @@ internal sealed class ListContentReader : TextReader
             }
         }
 
-        var blankLines = new List<List<char>>();
+        var blankLines = new List<LinePrefix>();
         LinePrefix line;
         do
         {
             line = ReadLinePrefix();
             if (line.IsBlank)
             {
-                blankLines.Add(line.Characters);
+                blankLines.Add(line);
             }
         }
         while (line.IsBlank && !line.IsEof);
@@ -152,12 +157,13 @@ internal sealed class ListContentReader : TextReader
 
         if (line.IsListMarker && line.IndentColumns < _contentOffset && line.IndentColumns < 4)
         {
-            ScopeEnd(blankLines, line.Characters);
+            ScopeEnd(blankLines, line);
             return;
         }
 
         if (line.IsListMarker && line.IndentColumns >= 4 && line.IndentColumns < _contentOffset)
         {
+            AppendFaithful(line.Prefix);
             foreach (char c in line.Characters)
             {
                 _ready.Enqueue(new ReadyCharacter(c, isStripped: false));
@@ -168,7 +174,7 @@ internal sealed class ListContentReader : TextReader
 
         if (line.IsListMarker && line.IndentColumns < _contentOffset)
         {
-            ScopeEnd(blankLines, line.Characters);
+            ScopeEnd(blankLines, line);
             return;
         }
 
@@ -177,7 +183,12 @@ internal sealed class ListContentReader : TextReader
         {
             foreach (var blankLine in blankLines)
             {
-                _handoff.AddRange(blankLine);
+                _handoff.AddRange(blankLine.Prefix);
+                _handoff.AddRange(blankLine.Characters);
+            }
+            foreach (char c in line.Prefix)
+            {
+                _sourceReplay.Enqueue(c);
             }
             foreach (char c in line.Characters)
             {
@@ -189,7 +200,7 @@ internal sealed class ListContentReader : TextReader
 
         if (blankLines.Count > 0 && line.IndentColumns < _contentOffset)
         {
-            ScopeEnd(blankLines, line.Characters);
+            ScopeEnd(blankLines, line);
             return;
         }
 
@@ -198,13 +209,74 @@ internal sealed class ListContentReader : TextReader
             QueueStrippedLine(blankLine);
         }
 
-        QueueStrippedLine(line.Characters);
+        QueueStrippedLine(line);
         _lineStart = false;
+    }
+
+    /// <summary>
+    /// Strips the blockquote marker chain at the start of the current line when the item
+    /// runs inside a blockquote (<see cref="_blockquoteDepth"/> markers, each: up to three
+    /// columns of spaces or tabs, then <c>&gt;</c>, then an optional single space — the
+    /// same grammar the tokenizer's decision table walks). The chain is committed as the
+    /// line's prefix only when the line carries the full chain; with fewer markers
+    /// <paramref name="complete"/> is false and the scanned characters belong to the line
+    /// itself (its leading indentation or content, the lazy-continuation case).
+    /// </summary>
+    private List<char> SkipBlockquotePrefix(out bool complete)
+    {
+        var scanned = new List<char>();
+        complete = true;
+        if (_blockquoteDepth <= 0)
+        {
+            return scanned;
+        }
+
+        int stripped = 0;
+        while (stripped < _blockquoteDepth)
+        {
+            var mark = new List<char>();
+            int column = 0;
+            int at = _inner.Peek();
+            while (column < 4 && (at == ' ' || at == '\t'))
+            {
+                mark.Add((char)_inner.Read());
+                column += at == '\t' ? 4 - (column % 4) : 1;
+                at = _inner.Peek();
+            }
+
+            if (column >= 4 || at != '>')
+            {
+                break;
+            }
+
+            mark.Add((char)_inner.Read()); // the '>'
+            if (_inner.Peek() == ' ')
+            {
+                mark.Add((char)_inner.Read()); // the optional single space is part of the marker
+            }
+
+            scanned.AddRange(mark);
+            stripped++;
+        }
+
+        complete = stripped == _blockquoteDepth;
+        return scanned;
     }
 
     private LinePrefix ReadLinePrefix()
     {
+        var scanned = SkipBlockquotePrefix(out bool complete);
+        var prefix = new List<char>();
         var characters = new List<char>();
+        if (complete)
+        {
+            prefix.AddRange(scanned);
+        }
+        else
+        {
+            // Incomplete chain: the scanned characters lead the line itself.
+            characters.AddRange(scanned);
+        }
         int columns = 0;
 
         while (true)
@@ -233,7 +305,7 @@ internal sealed class ListContentReader : TextReader
                     characters.Add((char)_inner.Read());
                 }
 
-                return new LinePrefix(characters, columns, isBlank: true, isListMarker: false, isLineStartConstruct: false, isEof: next == -1);
+                return new LinePrefix(characters, columns, isBlank: true, isListMarker: false, isLineStartConstruct: false, isEof: next == -1, prefix: prefix);
             }
 
             int contentStartIndex = characters.Count;
@@ -258,12 +330,12 @@ internal sealed class ListContentReader : TextReader
                     {
                         characters.Add((char)_inner.Read());
                     }
-                    return new LinePrefix(characters, columns, isBlank: false, isListMarker: false, isLineStartConstruct: true, isEof: false, contentStartIndex);
+                    return new LinePrefix(characters, columns, isBlank: false, isListMarker: false, isLineStartConstruct: true, isEof: false, contentStartIndex, prefix: prefix);
                 }
             }
             bool isListMarker = CaptureListMarkerSuffix(characters, characters[characters.Count - 1]);
             bool isLineStartConstruct = first is '#' or '>' or '`' or '~' or '|' or '-' or '*';
-            return new LinePrefix(characters, columns, isBlank: false, isListMarker, isLineStartConstruct, isEof: false, contentStartIndex);
+            return new LinePrefix(characters, columns, isBlank: false, isListMarker, isLineStartConstruct, isEof: false, contentStartIndex, prefix: prefix);
         }
     }
 
@@ -330,19 +402,42 @@ internal sealed class ListContentReader : TextReader
         return count >= 3;
     }
 
-    private void ScopeEnd(List<List<char>> blankLines, List<char>? siblingPrefix)
+    // Ends the item's scope. The blank lines and the sibling line are handed back to the
+    // parent tokenizer as their ORIGINAL source lines (quote prefix included), so the
+    // parent's decision table strips the prefix as usual; Handoff records them in the
+    // faithful text.
+    private void ScopeEnd(List<LinePrefix> blankLines, LinePrefix? siblingLine)
     {
         foreach (var blankLine in blankLines)
         {
-            _handoff.AddRange(blankLine);
+            _handoff.AddRange(blankLine.Prefix);
+            _handoff.AddRange(blankLine.Characters);
         }
 
-        if (siblingPrefix != null)
+        if (siblingLine != null)
         {
-            _handoff.AddRange(siblingPrefix);
+            _handoff.AddRange(siblingLine.Prefix);
+            _handoff.AddRange(siblingLine.Characters);
         }
 
         _scopeEnded = true;
+    }
+
+    // Queues a content line for the item's sub-document: the stripped quote prefix is
+    // quote decoration recorded in the faithful text (the line is not handed back), and
+    // the remaining characters go through the content-offset strip.
+    private void QueueStrippedLine(LinePrefix line)
+    {
+        AppendFaithful(line.Prefix);
+        QueueStrippedLine(line.Characters);
+    }
+
+    private void AppendFaithful(List<char> characters)
+    {
+        foreach (char c in characters)
+        {
+            _faithful.Append(c);
+        }
     }
 
     private void QueueStrippedLine(List<char> characters)
@@ -397,7 +492,11 @@ internal sealed class ListContentReader : TextReader
         internal bool IsEof { get; }
         internal int ContentStartIndex { get; }
 
-        internal LinePrefix(List<char> characters, int indentColumns, bool isBlank, bool isListMarker, bool isLineStartConstruct, bool isEof, int contentStartIndex = 0)
+        // The stripped blockquote marker chain at the line start (empty outside quotes or
+        // when the line carries fewer markers than the level requires).
+        internal List<char> Prefix { get; }
+
+        internal LinePrefix(List<char> characters, int indentColumns, bool isBlank, bool isListMarker, bool isLineStartConstruct, bool isEof, int contentStartIndex = 0, List<char>? prefix = null)
         {
             Characters = characters;
             IndentColumns = indentColumns;
@@ -406,6 +505,7 @@ internal sealed class ListContentReader : TextReader
             IsLineStartConstruct = isLineStartConstruct;
             IsEof = isEof;
             ContentStartIndex = contentStartIndex;
+            Prefix = prefix ?? new List<char>();
         }
     }
 
