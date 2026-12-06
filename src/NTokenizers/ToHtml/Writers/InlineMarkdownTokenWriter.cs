@@ -86,7 +86,16 @@ internal class InlineMarkdownTokenWriter : BaseHtmlWriter
                 break;
 
             case MarkdownTokenType.Emoji:
-                await writer.WriteAsync(value);
+                // Resolve known shortcodes (e.g., "smile") to the actual emoji via the
+                // token's metadata; unknown names fall back to writing the name verbatim.
+                if (token.Metadata is EmojiMetadata emojiMeta && emojiMeta.TryGetUnicode(out var emoji))
+                {
+                    await writer.WriteAsync(emoji);
+                }
+                else
+                {
+                    await writer.WriteAsync(value);
+                }
                 break;
 
             case MarkdownTokenType.Subscript:
