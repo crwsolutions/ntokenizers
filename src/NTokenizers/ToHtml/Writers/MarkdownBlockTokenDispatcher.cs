@@ -22,12 +22,6 @@ namespace NTokenizers.ToHtml.Writers;
 internal sealed class MarkdownBlockTokenDispatcher : BaseHtmlWriter
 {
     private readonly InlineMarkdownTokenWriter _inlineWriter = new();
-    private readonly bool _inlineListItems;
-
-    internal MarkdownBlockTokenDispatcher(bool inlineListItems = false)
-    {
-        _inlineListItems = inlineListItems;
-    }
 
     // Whether the writer is currently inside an open <p>...</p> region, so newline text
     // is rendered as a soft line break (<br/>) rather than dropped.
@@ -155,7 +149,7 @@ internal sealed class MarkdownBlockTokenDispatcher : BaseHtmlWriter
             case MarkdownTokenType.UnorderedListItem:
                 if (token.Metadata is ListItemMetadata liMeta)
                 {
-                    var liWriter = new ListItemHtmlWriter(_inlineListItems || _inParagraph);
+                    var liWriter = new ListItemHtmlWriter();
                     await liWriter.WriteContentAsync(liMeta, writer, ct);
                 }
                 break;
@@ -167,7 +161,7 @@ internal sealed class MarkdownBlockTokenDispatcher : BaseHtmlWriter
                     // browser counter; otherwise the counter simply advances.
                     int? value = _inOrderedList && oliMeta.Number != _orderedCounter ? oliMeta.Number : null;
                     _orderedCounter = value.HasValue ? oliMeta.Number + 1 : _orderedCounter + 1;
-                    var oliWriter = new OrderedListItemHtmlWriter(_inlineListItems || _inParagraph, value);
+                    var oliWriter = new OrderedListItemHtmlWriter(value);
                     await oliWriter.WriteContentAsync(oliMeta, writer, ct);
                 }
                 break;

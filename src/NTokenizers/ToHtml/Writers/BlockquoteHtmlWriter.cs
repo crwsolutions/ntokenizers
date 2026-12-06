@@ -17,7 +17,7 @@ internal sealed class BlockquoteHtmlWriter : AbstractMetadataToHtmlWriter<Blockq
 
     internal override async Task WriteContentAsync(BlockquoteMetadata metadata, TextWriter writer, CancellationToken ct = default)
     {
-        var dispatcher = new MarkdownBlockTokenDispatcher(inlineListItems: true);
+        var dispatcher = new MarkdownBlockTokenDispatcher();
         await writer.WriteAsync("<blockquote>\n");
 
         // Content tokens arrive in stream order as the quote is tokenized; each dispatch

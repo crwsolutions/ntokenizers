@@ -442,16 +442,19 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "> > - x\n\nHallo";
         var (tokens, text, _) = Tokenize(markdown);
-        Assert.Equal(9, tokens.Count);
+        // The quoted item is a full sub-document, so its content is paragraph-wrapped.
+        Assert.Equal(11, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[2], MarkdownTokenType.ListStart);
         AssertToken(tokens[3], MarkdownTokenType.UnorderedListItem);
-        AssertToken(tokens[4], MarkdownTokenType.Text, "x");
-        AssertToken(tokens[5], MarkdownTokenType.ListEnd);
-        AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[7], MarkdownTokenType.Text, "Hallo");
-        AssertToken(tokens[8], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[5], MarkdownTokenType.Text, "x");
+        AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[7], MarkdownTokenType.ListEnd);
+        AssertToken(tokens[8], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[9], MarkdownTokenType.Text, "Hallo");
+        AssertToken(tokens[10], MarkdownTokenType.ParagraphBlockEnd);
         Assert.Equal(markdown, text);
     }
 
@@ -523,9 +526,11 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
 
     // Issue #73: a quoted list is part of the quote's sub-document. One Blockquote token
     // carries the whole list (ListStart, all items, ListEnd); the list no longer splits the
-    // quote line-by-line into one Blockquote token per source line. A differently-kinded
-    // marker line (the indented nested bullet) closes the open list and opens a new one
-    // inside the same quote.
+    // quote line-by-line into one Blockquote token per source line.
+    //
+    // Issue #73 follow-up: quoted items are full sub-documents like top-level items, so an
+    // indented continuation line (the nested bullet) nests inside the item it continues
+    // instead of closing the open list and opening a sibling one.
     [Fact]
     public void TestOrderedListInQuoteIsOneBlockquote()
     {
@@ -536,20 +541,91 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
             MarkdownTokenType.Blockquote,
             MarkdownTokenType.ListStart,
             MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
             MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
-            MarkdownTokenType.ListEnd,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
             MarkdownTokenType.ListStart,
-            MarkdownTokenType.Text,
             MarkdownTokenType.UnorderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.ListEnd,
             MarkdownTokenType.ListEnd,
         ], tokens.Select(t => t.TokenType).ToArray());
         Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Blockquote);
-        Assert.Equal("First item", tokens[3].Value);
-        Assert.Equal("Second item", tokens[5].Value);
-        Assert.Equal("Nested bullet", tokens[10].Value);
+        Assert.Equal("First ", tokens[4].Value);
+        Assert.Equal("item", tokens[5].Value);
+        Assert.Equal("Second ", tokens[9].Value);
+        Assert.Equal("item", tokens[10].Value);
+        Assert.Equal("Nested ", tokens[15].Value);
+        Assert.Equal("bullet", tokens[16].Value);
+        Assert.Equal(markdown, text);
+    }
+
+    // Issue #73 follow-up: the exact report case. A quoted list with a nested bullet list
+    // inside item 2, followed by item 3: one Blockquote, one ordered list; the bullets are
+    // a nested unordered list inside item 2, and item 3 continues the same ordered list.
+    [Fact]
+    public void TestQuotedListWithNestedBulletsNestsInsideItem()
+    {
+        var markdown = "> A quote that contains a list:\n>\n> 1. First item\n> 2. Second item\n>    - Nested bullet\n>    - Another bullet\n> 3. Third item";
+        var (tokens, text, _) = Tokenize(markdown);
+        Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Blockquote);
+        Assert.Equal(
+        [
+            MarkdownTokenType.Blockquote,
+            MarkdownTokenType.ParagraphBlockStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ListStart,
+            MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.ListStart,
+            MarkdownTokenType.UnorderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.UnorderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.ListEnd,
+            MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.ListEnd,
+        ], tokens.Select(t => t.TokenType).ToArray());
+        var listStarts = tokens.Where(t => t.TokenType == MarkdownTokenType.ListStart).ToList();
+        Assert.Equal(2, listStarts.Count);
+        Assert.True(((ListMetadata)listStarts[0].Metadata!).IsOrdered);
+        Assert.False(((ListMetadata)listStarts[1].Metadata!).IsOrdered);
+        Assert.Equal([1, 2, 3], tokens.Where(t => t.TokenType == MarkdownTokenType.OrderedListItem).Select(t => ((OrderedListItemMetadata)t.Metadata!).Number).ToArray());
         Assert.Equal(markdown, text);
     }
 
@@ -587,9 +663,13 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
             MarkdownTokenType.Text,
             MarkdownTokenType.ListStart,
             MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
             MarkdownTokenType.OrderedListItem,
+            MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
+            MarkdownTokenType.ParagraphBlockEnd,
             MarkdownTokenType.ListEnd,
         ], tokens.Select(t => t.TokenType).ToArray());
         Assert.Equal(markdown, text);

@@ -8,8 +8,8 @@ namespace NTokenizers.Markdown.Metadata;
 /// the content tokenizer factory for the item's sub-document.
 /// </summary>
 /// <param name="createContentTokenizer">Creates the tokenizer that parses the item's content
-/// (a full markdown sub-document at the top level, or an inline-only tokenizer when nested
-/// in a blockquote).</param>
+/// (a full markdown sub-document; inside a blockquote the section reader strips the quote
+/// markers, so the sub-document runs at depth 0).</param>
 /// <param name="reader">The section reader the sub-tokenizer reads from.</param>
 /// <param name="capture">The capture builder that records every character of the stream.</param>
 /// <param name="lookahead">The lookahead queue the sub-tokenizer reads from.</param>

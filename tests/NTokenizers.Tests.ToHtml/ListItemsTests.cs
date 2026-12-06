@@ -55,11 +55,11 @@ public class ListItemsTests
         var input = "   > > 1.  one\n>>\n>>     two";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
         // The blank '>>' line no longer opens extra nested quotes: the line carries fewer
-        // markers than the inner level, so the depth stays at two blockquotes. Deviation:
-        // 'two' is indented code here rather than a lazy continuation of the list item
-        // (spec: <ol><li><p>one</p><p>two</p></li></ol>); list-item lazy continuation is a
-        // separate feature.
-        Assert.Equal("<blockquote>\n<blockquote>\n<ol>\n<li> one</li>\n<pre><code>two</code></pre>\n</ol></blockquote>\n</blockquote>", html);
+        // markers than the inner level, so the depth stays at two blockquotes. The quoted
+        // item is a full sub-document, so 'two' is the item's lazy continuation paragraph,
+        // matching the spec structure (the spec strips the leading spaces; the house rule
+        // keeps whitespace).
+        Assert.Equal("<blockquote>\n<blockquote>\n<ol>\n<li>\n<p> one</p>\n<p> two</p>\n</li>\n</ol></blockquote>\n</blockquote>", html);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class ListItemsTests
         // Matches the CommonMark spec (example 259): the depth stays at two blockquotes;
         // the third line's markers continue the outer quote and '> two' is a paragraph
         // inside it, not the start of a further nested quote.
-        Assert.Equal("<blockquote>\n<blockquote>\n<ul>\n<li>one</li>\n</ul><p>two</p>\n</blockquote>\n</blockquote>", html);
+        Assert.Equal("<blockquote>\n<blockquote>\n<ul>\n<li>\n<p>one</p>\n</li>\n</ul><p>two</p>\n</blockquote>\n</blockquote>", html);
     }
 
     [Fact]
@@ -329,7 +329,9 @@ public class ListItemsTests
     {
         var input = "> 1. > Blockquote\ncontinued here.";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<blockquote>\n<ol>\n<li>&gt; Blockquote</li>\n</ol></blockquote>\n<p>continued here.</p>", html);
+        // The quoted item is a full sub-document: the nested quote parses, and the
+        // unquoted line is its lazy continuation inside the nested paragraph (spec structure).
+        Assert.Equal("<blockquote>\n<ol>\n<li>\n<blockquote>\n<p>Blockquote<br/>continued here.</p>\n</blockquote>\n</li>\n</ol></blockquote>", html);
     }
 
     [Fact]
@@ -337,7 +339,9 @@ public class ListItemsTests
     {
         var input = "> 1. > Blockquote\n> continued here.";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<blockquote>\n<ol>\n<li>&gt; Blockquote</li>\n</ol><p>continued here.</p>\n</blockquote>", html);
+        // As example 291: the quoted item is a full sub-document and the prefixed line is
+        // a lazy continuation inside the nested quote's paragraph (spec structure).
+        Assert.Equal("<blockquote>\n<ol>\n<li>\n<blockquote>\n<p>Blockquote<br/>continued here.</p>\n</blockquote>\n</li>\n</ol></blockquote>", html);
     }
 
     [Fact]
