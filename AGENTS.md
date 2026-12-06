@@ -237,7 +237,13 @@ The repository has three distinct test projects with different purposes and rule
 
 ## Testing
 
-Run all tests with:
+Note: `dotnet test NTokenizers.slnx` also runs the CommonMark compliance project. Until conformance reaches 100%, that project's failing tests are expected and the command exits with a non-zero exit code — this does not mean the other tests failed. For day-to-day development, exclude the compliance project:
+
+```bash
+dotnet test NTokenizers.slnx --filter "FullyQualifiedName!~NTokenizers.Tests.ToHtml.CommonMark.Compliance"
+```
+
+Run all tests (including compliance) with:
 ```bash
 dotnet test NTokenizers.slnx
 ```

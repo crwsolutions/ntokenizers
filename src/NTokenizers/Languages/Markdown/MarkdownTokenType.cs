@@ -152,21 +152,6 @@ public enum MarkdownTokenType
     FootnoteDefinition,
 
     /// <summary>
-    /// Represents a definition term.
-    /// </summary>
-    DefinitionTerm,
-
-    /// <summary>
-    /// Represents a definition description. Value contains the description without : marker.
-    /// </summary>
-    DefinitionDescription,
-
-    /// <summary>
-    /// Represents an abbreviation. Value contains the definition. Abbreviation stored in Metadata.
-    /// </summary>
-    Abbreviation,
-
-    /// <summary>
     /// Represents a custom container. Value contains the container type/name without ::: markers.
     /// </summary>
     CustomContainer,

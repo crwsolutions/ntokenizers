@@ -209,22 +209,6 @@ internal sealed class MarkdownBlockTokenDispatcher : BaseHtmlWriter
                 }
                 break;
 
-            case MarkdownTokenType.DefinitionTerm:
-                await writer.WriteAsync("<dt>");
-                await WriteValueAsync(writer, token.Value, null);
-                await writer.WriteAsync("</dt>\n");
-                break;
-
-            case MarkdownTokenType.DefinitionDescription:
-                await writer.WriteAsync("<dd>");
-                await WriteValueAsync(writer, token.Value, null);
-                await writer.WriteAsync("</dd>\n");
-                break;
-
-            case MarkdownTokenType.Abbreviation:
-                await WriteValueAsync(writer, token.Value, null);
-                break;
-
             case MarkdownTokenType.CustomContainer:
                 await writer.WriteAsync($"<div class=\"tok-container tok-container-{EscapeHtml(token.Value)}\">\n");
                 // Content follows as subsequent tokens
