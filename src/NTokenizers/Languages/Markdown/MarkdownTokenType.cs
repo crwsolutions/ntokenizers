@@ -36,7 +36,8 @@ public enum MarkdownTokenType
     HorizontalRule,
 
     /// <summary>
-    /// Represents a typographic replacement ((c), (r), (tm), +-).
+    /// Represents a typographic replacement. Value contains the replacement character:
+    /// (c)/(C) → ©, (r)/(R) → ®, (tm)/(TM) → ™, (p)/(P) → §, +- → ±.
     /// </summary>
     TypographicReplacement,
 

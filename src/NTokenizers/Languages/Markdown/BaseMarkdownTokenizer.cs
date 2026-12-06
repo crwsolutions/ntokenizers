@@ -638,6 +638,78 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         return true;
     }
 
+    // Matches a typographic replacement at the current stream position: the parenthesized
+    // abbreviations (c)/(C) → ©, (r)/(R) → ®, (tm)/(TM) → ™, (p)/(P) → §, and +-. On a
+    // match, sets the replacement character and the number of characters to consume.
+    private static bool TryMatchTypographicReplacement(int c0, int c1, int c2, int c3, out string replacement, out int length)
+    {
+        replacement = string.Empty;
+        length = 0;
+
+        if (c0 == '(')
+        {
+            if (c2 == ')')
+            {
+                switch (c1)
+                {
+                    case 'c':
+                    case 'C':
+                        replacement = "©";
+                        length = 3;
+                        return true;
+                    case 'r':
+                    case 'R':
+                        replacement = "®";
+                        length = 3;
+                        return true;
+                    case 'p':
+                    case 'P':
+                        replacement = "§";
+                        length = 3;
+                        return true;
+                }
+            }
+            else if ((c1 == 't' && c2 == 'm' && c3 == ')') || (c1 == 'T' && c2 == 'M' && c3 == ')'))
+            {
+                replacement = "™";
+                length = 4;
+                return true;
+            }
+            return false;
+        }
+
+        if (c0 == '+' && c1 == '-')
+        {
+            replacement = "±";
+            length = 2;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Parses a typographic replacement: <c>(c)</c>/<c>(C)</c> → ©, <c>(r)</c>/<c>(R)</c> → ®,
+    /// <c>(tm)</c>/<c>(TM)</c> → ™, <c>(p)</c>/<c>(P)</c> → §, and <c>+-</c> → ±. The matched
+    /// sequence is replaced by a single token whose value is the replacement character. When
+    /// the sequence does not match, returns false and the character is left as literal text.
+    /// </summary>
+    internal async Task<bool> TryParseTypographicReplacementAsync()
+    {
+        if (!TryMatchTypographicReplacement(PeekAhead(0), PeekAhead(1), PeekAhead(2), PeekAhead(3), out string replacement, out int length))
+        {
+            return false;
+        }
+
+        await EmitTextAsync();
+        for (int i = 0; i < length; i++)
+        {
+            Read();
+        }
+        await _onToken(new MarkdownToken(MarkdownTokenType.TypographicReplacement, replacement));
+        return true;
+    }
+
     internal async Task<bool> TryParseMarkedTextAsync()
     {
         if (PeekAhead(0) != '=' ||
@@ -737,6 +809,10 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
                 return await TryParseSubscriptAsync();
             case '+' when PeekAhead(1) == '+':
                 return await TryParseInsertedTextAsync();
+            case '+' when PeekAhead(1) == '-':
+                return await TryParseTypographicReplacementAsync();
+            case '(':
+                return await TryParseTypographicReplacementAsync();
             case '=' when PeekAhead(1) == '=':
                 return await TryParseMarkedTextAsync();
             case '<':

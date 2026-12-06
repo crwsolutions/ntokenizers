@@ -28,6 +28,7 @@ ToHtml output deviations (each is annotated with a `// Deviation:` comment next 
   - An unclosed fence reads its content raw to the end of the stream.
   - Indented closing fences (`  ````, `    ```) are not recognized as closing the block.
   - Code spans preserve surrounding whitespace (no leading/trailing space trim).
+  - Typographic abbreviations are replaced: `(c)`/`(C)` → ©, `(r)`/`(R)` → ®, `(tm)`/`(TM)` → ™, `(p)`/`(P)` → §, `+-` → ±.
 - **Raw HTML**
   - Inline pass-through only: `<` + letter/`/`/`!`/`?` is emitted verbatim up to the first `>`; no tag validation, Markdown inside attribute text still parses, and newlines inside a paragraph become `<br/>`.
   - Angle-bracketed spans that are not a valid URI (scheme ≥ 2 chars + non-empty remainder) or email are left raw (autolink fall-through).

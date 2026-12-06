@@ -636,6 +636,94 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     }
 
     [Fact]
+    public void TestTypographicReplacements()
+    {
+        var markdown = "(c) (C) (r) (R) (tm) (TM) (p) (P) +-";
+        var (tokens, text) = Tokenize(markdown);
+        // Every mapping from issue #75 produces a TypographicReplacement token whose value
+        // is the replacement character; the spaces between them stay plain Text.
+        var replacements = tokens.Where(t => t.TokenType == MarkdownTokenType.TypographicReplacement)
+            .Select(t => t.Value)
+            .ToArray();
+        Assert.Equal(["©", "©", "®", "®", "™", "™", "§", "§", "±"], replacements);
+    }
+
+    [Fact]
+    public void TestTypographicReplacementInText()
+    {
+        var markdown = "Copyright (c) 2026";
+        var (tokens, text) = Tokenize(markdown);
+        // ParagraphStart, Text("Copyright "), TypographicReplacement("©"), Text(" 2026"), ParagraphEnd
+        Assert.Equal(5, tokens.Count);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("Copyright ", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.TypographicReplacement, tokens[2].TokenType);
+        Assert.Equal("©", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal(" 2026", tokens[3].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[4].TokenType);
+    }
+
+    [Fact]
+    public void TestTypographicReplacementPlusMinus()
+    {
+        var markdown = "+-30 degrees";
+        var (tokens, text) = Tokenize(markdown);
+        // ParagraphStart, TypographicReplacement("±"), the remaining text, ParagraphEnd.
+        // (The prose after the replacement splits into Text tokens the same way plain
+        // prose does; the assertion is on the replacement itself.)
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.TypographicReplacement, tokens[1].TokenType);
+        Assert.Equal("±", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[^1].TokenType);
+        Assert.Equal("+-30 degrees", text);
+    }
+
+    [Fact]
+    public void TestTypographicReplacementUnknownSequencesStayLiteral()
+    {
+        var markdown = "(x) (Tm) (tm +x";
+        var (tokens, text) = Tokenize(markdown);
+        // Only the documented sequences are replaced; unknown ones stay plain Text.
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.TypographicReplacement);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestTypographicReplacementInHeading()
+    {
+        var markdown = "# ACME (tm)";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(MarkdownTokenType.Heading, tokens[0].TokenType);
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.TypographicReplacement && t.Value == "™");
+    }
+
+    [Fact]
+    public void TestTypographicReplacementNotInsideInlineCode()
+    {
+        var markdown = "``(c)``";
+        var (tokens, text) = Tokenize(markdown);
+        // Code span content is raw: the sequence is not replaced.
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.CodeInline, tokens[1].TokenType);
+        Assert.Equal("(c)", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+    }
+
+    [Fact]
+    public void TestTypographicReplacementNotInsideCodeBlock()
+    {
+        var markdown = "```\n(c) 2026\n```";
+        var (tokens, text) = Tokenize(markdown);
+        // Fenced code block content is not markdown: the sequence is not replaced.
+        Assert.Single(tokens);
+        Assert.Equal(MarkdownTokenType.CodeBlock, tokens[0].TokenType);
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.TypographicReplacement);
+    }
+
+    [Fact]
     public void TestHtmlTag()
     {
         var markdown = "<div>";

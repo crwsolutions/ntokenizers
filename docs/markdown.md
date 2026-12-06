@@ -331,7 +331,7 @@ The Markdown Tokenizer produces tokens of type `MarkdownTokenType` with the foll
 - `BoldItalic` - Represents bold italic text (value contains text without `***` or `___` markers)
 - `Heading` - Represents a heading (value contains text without `#` markers, level in Metadata)
 - `HorizontalRule` - Represents a horizontal rule (`---` or `***`)
-- `TypographicReplacement` - Represents a typographic replacement (`(c)`, `(r)`, `(tm)`, `+-`)
+- `TypographicReplacement` - Represents a typographic replacement (value contains the replacement character: `(c)`/`(C)` → ©, `(r)`/`(R)` → ®, `(tm)`/`(TM)` → ™, `(p)`/`(P)` → §, `+-` → ±)
 - `Blockquote` - Represents a blockquote (value is empty; the content is streamed as tokens through the metadata's inline token handler, a full markdown sub-document including nested blockquotes)
 - `UnorderedListItem` - Represents an unordered list item (value contains the item text without `+`, `-`, `*` markers)
 - `OrderedListItem` - Represents an ordered list item (value contains the item text without number prefix, item number in Metadata)
