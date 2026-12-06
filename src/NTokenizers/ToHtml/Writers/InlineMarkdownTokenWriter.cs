@@ -131,7 +131,12 @@ internal class InlineMarkdownTokenWriter : BaseHtmlWriter
             case MarkdownTokenType.FootnoteReference:
                 if (token.Metadata is FootnoteMetadata fnMeta)
                 {
-                    await writer.WriteAsync($"<sup class=\"tok-footnote\">[{fnMeta.Id}]</sup>");
+                    // Deviation: the anchor is written immediately without resolving the
+                    // reference; the browser resolves fragment anchors at render time, so a
+                    // dangling reference (no definition in the stream) simply does not
+                    // navigate.
+                    var id = EscapeHtml(fnMeta.Id);
+                    await writer.WriteAsync($"<sup class=\"tok-footnote\"><a href=\"#fn-{id}\">[{id}]</a></sup>");
                 }
                 else
                 {

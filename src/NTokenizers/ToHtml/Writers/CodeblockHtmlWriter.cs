@@ -240,6 +240,10 @@ internal class CodeblockHtmlWriter : BaseHtmlWriter, IAdditionalCssWriter
         bob.AppendLine("/* === Markdown styles === */");
         bob.AppendLine(".tok-inline-code { background-color: #F4F4F4; padding: 2px 4px; border-radius: 3px; font-family: monospace; }");
         bob.AppendLine();
+        bob.AppendLine("/* === Footnotes === */");
+        bob.AppendLine(".tok-footnote { font-size: 0.75em; vertical-align: super; line-height: 0; }");
+        bob.AppendLine(".footnote { font-size: 0.9em; }");
+        bob.AppendLine();
 
         bob.AppendLine("/* === Document layout === */");
         bob.AppendLine("body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; line-height: 1.6; color: #24292E; }");
