@@ -31,7 +31,9 @@ namespace NTokenizers.Markdown;
 /// internal constructor): at each line start the blockquote decision table runs first,
 /// assigning the line's blockquote markers by depth; the remaining content is parsed as a
 /// full markdown sub-document (paragraphs, headings, lists, code blocks, tables, and
-/// nested blockquotes).
+/// nested blockquotes). The content of a custom container is streamed by a nested instance
+/// in container mode: at each line start a bare <c>:::</c> closing-fence line ends the
+/// instance and is left to the tokenizer that opened the container.
 /// </remarks>
 public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
 {
@@ -56,25 +58,23 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     /// the remaining content is parsed as a full markdown sub-document.
     /// </summary>
     /// <param name="depth">The blockquote nesting depth (0 for the top-level document).</param>
-    /// <param name="dropClosingNewline">When set, this instance runs as a list item's content
-    /// sub-document and drops the item's own closing line break: the paragraph's held soft break
-    /// at end of stream is consumed but not emitted. A list item renders as a box that already
-    /// closes on a fresh line, so the terminating line must not appear inside the box (it would
-    /// show as a trailing blank line in console output).</param>
-    internal MarkdownTokenizer(int depth, bool dropClosingNewline = false)
-        : this(depth, dropClosingNewline, inListItemContent: false)
-    {
-    }
-
-    // Runs this instance as a list item's content sub-document. In addition to dropping the
-    // item's closing line break, this drops the soft break that a nested list interrupts the
-    // item's paragraph with: a list item renders as a box that already closes on a fresh line,
-    // so the item's paragraph flows directly into the nested list without a separator.
-    internal MarkdownTokenizer(int depth, bool dropClosingNewline, bool inListItemContent)
+    /// <param name="dropClosingNewline">When set, this instance runs as a content sub-document
+    /// (a list item or a custom container) and drops the sub-document's own closing line break:
+    /// the paragraph's held soft break at end of stream is consumed but not emitted. A list item
+    /// or container renders as a box that already closes on a fresh line, so the terminating line
+    /// must not appear inside the box (it would show as a trailing blank line in console output).</param>
+    /// <param name="inListItemContent">When set, this instance runs as a list item's content
+    /// sub-document (see the <paramref name="dropClosingNewline"/> note above).</param>
+    /// <param name="containerMode">When set, this instance runs as a custom container's content
+    /// sub-document: at each line start a bare <c>:::</c> closing-fence line (when no container
+    /// is open at this level) ends the instance and is left to the tokenizer that opened the
+    /// container.</param>
+    internal MarkdownTokenizer(int depth, bool dropClosingNewline = false, bool inListItemContent = false, bool containerMode = false)
     {
         _depth = depth;
         _dropClosingNewline = dropClosingNewline;
         _inListItemContent = inListItemContent;
+        _containerMode = containerMode;
     }
 
     // The blockquote nesting depth: 0 for the top-level document, N for the content of the
@@ -86,9 +86,27 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     private readonly bool _dropClosingNewline;
 
     // Set on a list item's content sub-document: drops the soft break a nested list
-    // interrupts the item's paragraph with (see the constructor), so the item's paragraph
-    // flows directly into the nested list.
+    // interrupts the item's paragraph with, so the item's paragraph flows directly into
+    // the nested list.
     private readonly bool _inListItemContent;
+
+    // Set on a custom container's content sub-document: at each line start a bare ':::'
+    // closing-fence line ends this instance (the line is left to the tokenizer that opened
+    // the container), unless a container opened at this level is waiting for its closing
+    // line (see _containerOpen). An unclosed container runs to end of stream.
+    private readonly bool _containerMode;
+
+    // A container opened at this level (its opening token was emitted and its content
+    // sub-document ran) is waiting for its closing fence line. When this level meets the
+    // closing line (a bare ':::'), it consumes it as the container's close: the closing
+    // fence emits no token of its own.
+    private bool _containerOpen;
+
+    // Per-line guard for the container closing-fence check (see _containerMode): the check
+    // runs once per line, at the line start, before the line's characters are consumed. It
+    // is reset every time this level processes a '\n' or a line-start construct consumed the
+    // line ending itself.
+    private bool _containerFenceChecked;
 
     // One marker chain is stripped per input line, at each nesting level. It starts true so
     // the trigger line's remainder goes straight to the normal line-start grammar, and it is
@@ -176,25 +194,49 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             // allow up to 3 spaces of indentation) are checked afterwards.
             if (_atLineStart)
             {
+                // Container content: at each line start, before the line's characters are
+                // consumed, a bare ':::' closing-fence line ends this instance and is left
+                // to the tokenizer that opened the container - unless a container opened at
+                // this level is waiting for its closing line, which the line-start construct
+                // chain consumes instead.
+                if (_containerMode && !_containerFenceChecked)
+                {
+                    _containerFenceChecked = true;
+                    if (!_containerOpen && IsContainerClosingFenceLine())
+                    {
+                        break;
+                    }
+                }
+
                 // Blockquote content: the line is first offered to the blockquote decision
                 // table, which strips this level's marker prefix or ends the quote (line left
                 // untouched for the outer tokenizer).
                 if (_depth > 0 && !_prefixConsumedThisLine)
                 {
-                    if (!await TryHandleBlockquoteLineStartAsync())
+                    // A container this level opened is waiting for its closing fence: a bare
+                    // ':::' line is that closing fence and goes to the line-start construct
+                    // chain below, which consumes it. The container's content sub-document
+                    // already stripped this level's markers from the line through its filtered
+                    // reader, so the decision table - which would end the quote on an unmarked
+                    // construct line - must not run on it.
+                    bool containerCloseLine = _containerOpen && IsContainerClosingFenceLine();
+                    if (!containerCloseLine)
                     {
-                        break; // The quote is ended; the outer tokenizer takes over this line.
-                    }
+                        if (!await TryHandleBlockquoteLineStartAsync())
+                        {
+                            break; // The quote is ended; the outer tokenizer takes over this line.
+                        }
 
-                    // The decision table consumed this line's prefix, so the character captured
-                    // at the top of the loop is stale; re-sync it with the stream.
-                    peek = Peek();
-                    if (peek == -1)
-                    {
-                        break;
-                    }
+                        // The decision table consumed this line's prefix, so the character captured
+                        // at the top of the loop is stale; re-sync it with the stream.
+                        peek = Peek();
+                        if (peek == -1)
+                        {
+                            break;
+                        }
 
-                    c = (char)peek;
+                        c = (char)peek;
+                    }
                 }
 
                 // Sibling item of an open list: a list marker of the same kind (and, for
@@ -246,6 +288,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
                             }
                             if (_depth > 0 || ateNewline)
                                 _prefixConsumedThisLine = false;
+                            _containerFenceChecked = false;
                             continue;
                         }
                     }
@@ -300,6 +343,11 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
                     {
                         _prefixConsumedThisLine = false;
                     }
+
+                    // The same applies to the container closing-fence guard: a construct may
+                    // have consumed the line ending itself (a code fence eats its own closing
+                    // line break), so the guard is reset unconditionally.
+                    _containerFenceChecked = false;
 
                     continue;
                 }
@@ -375,6 +423,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
                 }
                 _atLineStart = true;
                 _prefixConsumedThisLine = false;
+                _containerFenceChecked = false;
             }
 
             //Emit words to keep the streaming character of the tokenizer.
@@ -1529,32 +1578,139 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         };
     }
 
+    /// <summary>
+    /// Attempts to parse a custom container fence at the current (line-start) position. An
+    /// opening line <c>::: name</c> emits a CustomContainer token whose metadata streams the
+    /// container content as a full markdown sub-document, stopping at the closing <c>:::</c>
+    /// line; a bare <c>:::</c> line closes the container this tokenizer opened, emitting no
+    /// token of its own. A bare <c>:::</c> with no container open at this level is literal
+    /// text (in container mode the closing-fence check at the line start has already ended
+    /// this instance, so such a line never reaches the construct chain).
+    /// </summary>
     private async Task<bool> TryParseCustomContainerAsync()
     {
         if (PeekAhead(0) != ':' || PeekAhead(1) != ':' || PeekAhead(2) != ':')
             return false;
 
-        await EmitTextAsync();
-
-        // Consume :::
-        Read();
-        Read();
-        Read();
-
-        // Skip whitespace
-        while (Peek() == ' ')
-            Read();
-
-        // Read container type
-        var containerType = new StringBuilder();
-        while (Peek() != -1 && Peek() != '\n')
+        // A bare ':::' line (only spaces or tabs after the markers, up to the line ending)
+        // never opens a container: it is the closing fence.
+        if (IsContainerClosingFenceLine())
         {
-            containerType.Append((char)Read());
+            if (!_containerOpen)
+            {
+                // No container is open at this level, so the bare ':::' is stray literal
+                // text and the line is left to the regular grammar.
+                return false;
+            }
+
+            // The closing fence closes the container this tokenizer opened. It emits no
+            // token of its own: the container's handler completes when the content
+            // sub-document stops at this line, and this level consumes the fence line.
+            await CloseParagraphAsync();
+            _pendingSoftBreak = false;
+            await EmitTextAsync();
+            ConsumeContainerFence();
+            _containerOpen = false;
+            return true;
         }
 
-        await _onToken(new MarkdownToken(MarkdownTokenType.CustomContainer, containerType.ToString().Trim()));
+        // Opening line: '::: name'. The container is a block construct and interrupts an
+        // open paragraph, like an ATX heading or a code fence.
+        await CloseParagraphAsync();
+        _pendingSoftBreak = false;
+        await EmitTextAsync();
+
+        // Consume the opening markers and the spaces or tabs between them and the name.
+        ConsumeContainerFence();
+
+        // Read the container name up to the line ending.
+        var containerName = new StringBuilder();
+        while (Peek() != -1 && Peek() != '\r' && Peek() != '\n')
+        {
+            containerName.Append((char)Read());
+        }
+
+        string name = containerName.ToString().Trim();
+
+        // Consume the opening fence's own line break before the content sub-document runs:
+        // a container renders as a box that starts on a fresh line, so the trigger line's
+        // ending must not appear inside the box (the code fence gives its opening fence line
+        // the same treatment). The capture keeps the line break, so the faithful text is
+        // unaffected.
+        if (Peek() == '\r')
+            Read();
+        if (Peek() == '\n')
+            Read();
+
+        // Inside a blockquote the content reader strips this level's quote markers, so the
+        // container's content lines are parsed without the '>' decoration and a prefixed
+        // closing fence is recognized (the same wrap the fenced code blocks use). The
+        // container content is streamed when the client handler calls
+        // metadata.ParseInlinesAsync; the post-emit work (the return below) runs right
+        // after the awaited emit.
+        TextReader reader = _depth > 0
+            ? new FilteredBlockquoteReader(Reader, _depth, Bob)
+            : Reader;
+
+        _containerOpen = true;
+        await _onToken(new MarkdownToken(MarkdownTokenType.CustomContainer, name,
+            new CustomContainerMetadata(name, reader, Bob, _lookaheadBuffer)));
 
         return true;
+    }
+
+    /// <summary>
+    /// Non-consumingly reports whether the current line is a container closing fence: the
+    /// <c>:::</c> markers followed only by spaces or tabs, up to the line ending or end of
+    /// stream. Up to three columns of leading indentation are allowed (the same allowance
+    /// as the line-start constructs); four or more columns make the line indented code.
+    /// </summary>
+    private bool IsContainerClosingFenceLine()
+    {
+        int pos = 0;
+        int column = 0;
+        while ((PeekAhead(pos) == ' ' || PeekAhead(pos) == '\t') && column < 4)
+        {
+            column += PeekAhead(pos) == '\t' ? 4 - (column % 4) : 1;
+            pos++;
+        }
+
+        if (column >= 4)
+        {
+            return false;
+        }
+
+        if (PeekAhead(pos) != ':' || PeekAhead(pos + 1) != ':' || PeekAhead(pos + 2) != ':')
+        {
+            return false;
+        }
+
+        // Only spaces or tabs may follow the markers before the line ending (or end of
+        // stream, reported as '\0' by PeekAhead).
+        pos += 3;
+        char after = PeekAhead(pos);
+        while (after == ' ' || after == '\t')
+        {
+            pos++;
+            after = PeekAhead(pos);
+        }
+
+        return after is '\r' or '\n' or '\0';
+    }
+
+    // Consumes the container fence markers (':::') and any spaces or tabs that follow them,
+    // up to (not including) the line ending. The main loop owns the line ending.
+    private void ConsumeContainerFence()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            Read();
+        }
+
+        while (Peek() == ' ' || Peek() == '\t')
+        {
+            Read();
+        }
     }
 
     private async Task<bool> TryParseTableAsync()

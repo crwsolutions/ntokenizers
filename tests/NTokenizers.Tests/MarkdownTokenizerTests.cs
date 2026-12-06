@@ -755,9 +755,155 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "::: warning";
         var (tokens, text) = Tokenize(markdown);
+        // An opening line with no content: the container token carries the name in its
+        // value and in its metadata; the content sub-document runs to end of stream
+        // without emitting anything.
         Assert.Single(tokens);
         Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
         Assert.Equal("warning", tokens[0].Value);
+        Assert.IsType<CustomContainerMetadata>(tokens[0].Metadata);
+        Assert.Equal("warning", ((CustomContainerMetadata)tokens[0].Metadata!).Name);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestCustomContainerWithContent()
+    {
+        var markdown = "::: warning\nCareful!\n:::";
+        var (tokens, text) = Tokenize(markdown);
+        // The container token, then its content as a full markdown sub-document; the
+        // closing fence emits no token of its own.
+        Assert.Equal(4, tokens.Count);
+        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
+        Assert.Equal("warning", tokens[0].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[1].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
+        Assert.Equal("Careful!", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[3].TokenType);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestCustomContainerNested()
+    {
+        var markdown = "::: outer\n::: inner\nx\n:::\ny\n:::";
+        var (tokens, text) = Tokenize(markdown);
+        // Nesting: the inner container token and its content sit between the outer
+        // container's tokens; both closing fences emit nothing.
+        Assert.Equal(8, tokens.Count);
+        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
+        Assert.Equal("outer", tokens[0].Value);
+        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[1].TokenType);
+        Assert.Equal("inner", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal("x", tokens[3].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[4].TokenType);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[5].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
+        Assert.Equal("y", tokens[6].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[7].TokenType);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestCustomContainerUnclosed()
+    {
+        var markdown = "::: note\nhello";
+        var (tokens, text) = Tokenize(markdown);
+        // An unclosed container runs to end of stream.
+        Assert.Equal(4, tokens.Count);
+        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
+        Assert.Equal("note", tokens[0].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[1].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
+        Assert.Equal("hello", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[3].TokenType);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestCustomContainerBareFenceIsText()
+    {
+        var markdown = ":::\nhello";
+        var (tokens, text) = Tokenize(markdown);
+        // A bare ::: with no container open at this level never opens one (only a named
+        // line opens): the stray fence renders as literal text.
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.CustomContainer);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal(":::", tokens[1].Value);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestCustomContainerInterruptsParagraph()
+    {
+        var markdown = "para\n::: note\ninside\n:::";
+        var (tokens, text) = Tokenize(markdown);
+        // The container is a block construct: the open paragraph is closed (its held soft
+        // break flushed after the PEnd) before the container token is emitted.
+        Assert.Equal(8, tokens.Count);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("para", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal("\n", tokens[3].Value);
+        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[4].TokenType);
+        Assert.Equal("note", tokens[4].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[5].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
+        Assert.Equal("inside", tokens[6].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[7].TokenType);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestCustomContainerMultiLineContent()
+    {
+        var markdown = "::: note\n# Title\none\ntwo\n:::\nafter";
+        var (tokens, text) = Tokenize(markdown);
+        // A complex container: a heading and a two-line paragraph inside, content after
+        // the container outside.
+        Assert.Equal(11, tokens.Count);
+        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
+        Assert.Equal("note", tokens[0].Value);
+        Assert.Equal(MarkdownTokenType.Heading, tokens[1].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
+        Assert.Equal("Title", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[3].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[4].TokenType);
+        Assert.Equal("one", tokens[4].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[5].TokenType);
+        Assert.Equal("\n", tokens[5].Value); // soft line break
+        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
+        Assert.Equal("two", tokens[6].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[7].TokenType);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[8].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[9].TokenType);
+        Assert.Equal("after", tokens[9].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[10].TokenType);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestCustomContainerCrLfIsFaithful()
+    {
+        var markdown = "::: note\r\nhello\r\n:::\r\nafter";
+        var (tokens, text) = Tokenize(markdown);
+        // CRLF input: the token stream is the same as for LF, and the faithful text
+        // (the captured stream) is untouched.
+        Assert.Equal(7, tokens.Count);
+        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[1].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
+        Assert.Equal("hello", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[3].TokenType);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[4].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[5].TokenType);
+        Assert.Equal("after", tokens[5].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[6].TokenType);
         Assert.Equal(markdown, text);
     }
 

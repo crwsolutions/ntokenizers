@@ -152,7 +152,12 @@ public enum MarkdownTokenType
     FootnoteDefinition,
 
     /// <summary>
-    /// Represents a custom container. Value contains the container type/name without ::: markers.
+    /// Represents a custom container opened by a <c>::: name</c> line. Value contains the
+    /// container name without ::: markers; <see cref="Metadata.CustomContainerMetadata"/>
+    /// carries the name and streams the container content as a full markdown sub-document
+    /// (paragraphs, block constructs, and nested containers) through the metadata's inline
+    /// token handler. The content stops at the closing <c>:::</c> line, which emits no token
+    /// of its own; an unclosed container runs to end of stream.
     /// </summary>
     CustomContainer,
 

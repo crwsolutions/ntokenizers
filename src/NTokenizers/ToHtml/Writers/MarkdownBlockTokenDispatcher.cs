@@ -217,8 +217,14 @@ internal sealed class MarkdownBlockTokenDispatcher : BaseHtmlWriter
                 break;
 
             case MarkdownTokenType.CustomContainer:
-                await writer.WriteAsync($"<div class=\"tok-container tok-container-{EscapeHtml(token.Value)}\">\n");
-                // Content follows as subsequent tokens
+                if (token.Metadata is CustomContainerMetadata containerMeta)
+                {
+                    var containerWriter = new CustomContainerHtmlWriter();
+                    await containerWriter.WriteContentAsync(containerMeta, writer, ct);
+                    // The container is a block: a following block is separated from it by a
+                    // line break, written before that block and omitted at end of stream.
+                    _pendingBlockBreak = true;
+                }
                 break;
 
             case MarkdownTokenType.HtmlTag:
