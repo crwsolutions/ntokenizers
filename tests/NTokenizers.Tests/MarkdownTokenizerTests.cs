@@ -441,6 +441,92 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     }
 
     [Fact]
+    public void TestReferenceStyleImagePassesThroughVerbatim()
+    {
+        var markdown = "![alt][ref-id]";
+        var (tokens, text) = Tokenize(markdown);
+        // Reference definitions are unsupported (they need whole-document buffering), so an
+        // unresolved reference-style image must emit its raw source as plain Text - never a
+        // mangled fragment - exactly like reference-style links.
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("![alt][ref-id]", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestReferenceStyleImageCollapsedFormPassesThroughVerbatim()
+    {
+        var markdown = "![alt][]";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("![alt][]", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestReferenceStyleImageShortcutFormPassesThroughVerbatim()
+    {
+        var markdown = "![alt]";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("![alt]", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestReferenceStyleLinkPassesThroughVerbatim()
+    {
+        // Regression test: reference-style links already passed through verbatim; they must
+        // keep doing so while reference-style images are fixed.
+        var markdown = "[text][ref-id]";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("[text][ref-id]", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.Link);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestReferenceStyleImageInMultiLineParagraph()
+    {
+        var markdown = "Intro line\nwith ![alt][ref-id] inside.\nAnd ![other][] too.";
+        var (tokens, text) = Tokenize(markdown);
+        // Every reference-style image keeps its full source across paragraph lines; the
+        // soft line breaks are preserved as Text("\n") tokens like any paragraph.
+        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Text && t.Value == "\n");
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestReferenceStyleImageNextToInlineImage()
+    {
+        var markdown = "See ![alt][ref-id] and ![alt](img.png) here.";
+        var (tokens, text) = Tokenize(markdown);
+        // The reference-style image passes through as text while the real inline image on
+        // the same line still parses as an Image token.
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Text && t.Value == "![alt][ref-id] ");
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Equal("![alt](img.png)", image.Value);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
     public void TestBlockquote()
     {
         var markdown = "> quoted text";

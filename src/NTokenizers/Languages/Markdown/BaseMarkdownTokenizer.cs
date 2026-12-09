@@ -449,21 +449,30 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         if (PeekAhead(0) != '!' || PeekAhead(1) != '[')
             return false;
 
+        // Validate with lookahead before consuming anything: an inline image needs the ']'
+        // that closes the alt text to be immediately followed by '('. A reference-style
+        // image (e.g. ![alt][id] or the shortcut form ![alt]) has no '(', so its raw source
+        // must pass through verbatim as text, exactly like reference-style links. Scanning
+        // with PeekAhead keeps the source untouched when this check fails.
+        int pos = 2;
+        while (PeekAhead(pos) != '\0' && PeekAhead(pos) != ']')
+            pos++;
+
+        if (PeekAhead(pos) != ']' || PeekAhead(pos + 1) != '(')
+            return false;
+
         await EmitTextAsync();
         Read(); // Consume !
         Read(); // Consume [
 
-        // Read alt text
+        // Read alt text (the validated ']' closes it)
         var altText = new StringBuilder();
         while (Peek() != -1 && Peek() != ']')
         {
             altText.Append((char)Read());
         }
 
-        if (Peek() != ']') return false;
         Read(); // Consume ]
-
-        if (Peek() != '(') return false;
         Read(); // Consume (
 
         // Read URL until unescaped ) or "
