@@ -11,7 +11,9 @@ namespace NTokenizers.Tests.ToHtml;
 /// </summary>
 public class FootnotesTests
 {
-    private const string Ref1 = "<sup class=\"tok-footnote\"><a href=\"#fn-1\">[1]</a></sup>";
+    private const string Ref1 = "<sup class=\"tok-footnote\"><a href=\"#fn-1\" id=\"fnref-1\">[1]</a></sup>";
+
+    private const string Label1 = "<p class=\"footnote-label\"><a href=\"#fnref-1\">[1]</a></p>";
 
     [Fact]
     public void ReferenceRendersAsSuperscriptAnchor()
@@ -26,7 +28,7 @@ public class FootnotesTests
     {
         var input = "See[^note].";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p>See<sup class=\"tok-footnote\"><a href=\"#fn-note\">[note]</a></sup>.</p>", html);
+        Assert.Equal("<p>See<sup class=\"tok-footnote\"><a href=\"#fn-note\" id=\"fnref-note\">[note]</a></sup>.</p>", html);
     }
 
     [Fact]
@@ -34,7 +36,10 @@ public class FootnotesTests
     {
         var input = "[^1]: the note";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p class=\"footnote\" id=\"fn-1\">the note</p>", html);
+        // The definition is a container: its content is a full markdown sub-document, so
+        // the content renders as a paragraph inside the footnote container div, after the
+        // identifier line that mirrors the reference marker and links back to it.
+        Assert.Equal($"<div class=\"footnote\" id=\"fn-1\">\n{Label1}\n<p>the note</p>\n</div>", html);
     }
 
     [Fact]
@@ -42,7 +47,7 @@ public class FootnotesTests
     {
         var input = "See[^1].\n\n[^1]: the note";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal($"<p>See{Ref1}.</p>\n<p class=\"footnote\" id=\"fn-1\">the note</p>", html);
+        Assert.Equal($"<p>See{Ref1}.</p>\n<div class=\"footnote\" id=\"fn-1\">\n{Label1}\n<p>the note</p>\n</div>", html);
     }
 
     [Fact]
@@ -50,7 +55,9 @@ public class FootnotesTests
     {
         var input = "[^1]: first\nsecond";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p class=\"footnote\" id=\"fn-1\">first<br/>second</p>", html);
+        // The definition's content is one sub-paragraph (the inner soft break stays a
+        // soft break), rendered inside the footnote container div.
+        Assert.Equal($"<div class=\"footnote\" id=\"fn-1\">\n{Label1}\n<p>first<br/>second</p>\n</div>", html);
     }
 
     [Fact]
@@ -70,7 +77,7 @@ public class FootnotesTests
         // resolution is left to the browser, so the anchor simply does not navigate.
         var input = "See[^x].";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p>See<sup class=\"tok-footnote\"><a href=\"#fn-x\">[x]</a></sup>.</p>", html);
+        Assert.Equal("<p>See<sup class=\"tok-footnote\"><a href=\"#fn-x\" id=\"fnref-x\">[x]</a></sup>.</p>", html);
         Assert.DoesNotContain("class=\"footnote\"", html);
     }
 
@@ -112,7 +119,7 @@ public class FootnotesTests
     {
         var input = "> [^1]: quoted note";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<blockquote>\n<p class=\"footnote\" id=\"fn-1\">quoted note</p>\n</blockquote>", html);
+        Assert.Equal($"<blockquote>\n<div class=\"footnote\" id=\"fn-1\">\n{Label1}\n<p>quoted note</p>\n</div>\n</blockquote>", html);
     }
 
     [Fact]
@@ -129,5 +136,6 @@ public class FootnotesTests
         var css = MarkdownConverter.GetCss();
         Assert.Contains(".tok-footnote", css);
         Assert.Contains(".footnote", css);
+        Assert.Contains(".footnote-label", css);
     }
 }

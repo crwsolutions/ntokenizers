@@ -176,6 +176,13 @@ class Program
         # Usage
         message = greet("World")
         ```
+
+        ## Footnote example
+        Footnotes carry **bold** and `code` content.
+
+        [^note]: A footnote with **bold**, `code` and a [link](https://example.com).
+            - first item
+            - second item
         """;
 
         // Create connected streams
@@ -195,7 +202,29 @@ class Program
                 WriteOutputLineBreak();
             }
 
-            if (token.Metadata is ListItemMetadata listMetadata)
+            if (token.Metadata is FootnoteDefinitionMetadata footnoteDefMetadata)
+            {
+                // A footnote definition is a container block: its content is a full
+                // markdown sub-document (paragraphs, lists, inline markup), rendered here
+                // like any other container's content.
+                WriteOutputLineBreak();
+                // Separator line above the definition, mirroring the CSS rule above
+                // .footnote in the HTML output.
+                var separator = new string('\u2500', 60);
+                WriteOutput(new Markup($"[grey]{separator}[/]\n"), separator + "\n");
+                // The "[^id]: " prefix is literal text: escape it so Spectre does not read
+                // "[^id]" as a style tag (and the stray "]" as an unescaped token). The
+                // trailing space keeps the marker from butting into the content: the
+                // tokenizer consumes the source space after the colon as decoration.
+                var fnIdText = $"[^{footnoteDefMetadata.Id}]: ";
+                var fnMarkupText = $"[bold lime]{Markup.Escape(fnIdText)}[/]";
+                WriteOutput(new Markup(fnMarkupText), fnIdText, fnMarkupText);
+                await footnoteDefMetadata.ParseInlinesAsync(async inlineToken =>
+                {
+                    await RenderTokenAsync(inlineToken, listDepth);
+                });
+            }
+            else if (token.Metadata is ListItemMetadata listMetadata)
             {
                 WriteOutput(new string(' ', listDepth * 2));
                 var markupText = $"{Markup.Escape(token.Value)}[bold lime]{listMetadata.Marker} [/ ]".Replace("[/ ]", "[/]");
@@ -542,10 +571,10 @@ class Program
                 WriteOutput(new Markup(markupText), token.Value, markupText);
             }
 
-            // Inline metadata (headings, blockquotes, lists, code blocks, tables, ...) is
-            // followed by a line break; FootnoteMetadata is the only metadata that carries
-            // no inline content.
-            if (token.Metadata is not null and not FootnoteMetadata)
+            // Block metadata (headings, blockquotes, lists, code blocks, tables, ...) is
+            // followed by a line break. Inline metadata is not: a link or emoji stays inside
+            // its paragraph, and a footnote reference carries no inline content at all.
+            if (token.Metadata is not null and not FootnoteMetadata and not LinkMetadata and not EmojiMetadata)
             {
                 WriteOutputLineBreak();
             }
