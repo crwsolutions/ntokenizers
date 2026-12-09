@@ -351,7 +351,7 @@ The Markdown Tokenizer produces tokens of type `MarkdownTokenType` with the foll
 - `InsertedText` - Represents inserted text (value contains content without `++` markers)
 - `MarkedText` - Represents marked text (value contains content without `==` markers)
 - `FootnoteReference` - Represents a footnote reference (value contains reference ID without `[^ ]` markers)
-- `FootnoteDefinition` - Represents a footnote definition (value contains definition content)
+- `FootnoteDefinition` - Represents a footnote definition (value is empty; the content is a markdown sub-document streamed through `FootnoteDefinitionMetadata`)
 - `CustomContainer` - Represents a custom container opened by a `::: name` line (value contains the container name without `:::` markers; the content is streamed as tokens through the metadata's inline token handler, a full markdown sub-document including nested containers, stopping at the closing `:::` line)
 - `HtmlTag` - Represents an HTML tag (value contains complete tag including `< >` markers)
 - `ParagraphBlockStart` - Represents the start of a paragraph block (value is empty; a sequence of non-blank lines that is not another block-level construct)

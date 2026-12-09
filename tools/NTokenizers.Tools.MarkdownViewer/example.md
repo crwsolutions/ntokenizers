@@ -141,6 +141,31 @@ Email links: [colin@example.com](mailto:colin@example.com)
 
 Reference-style links are **not supported** (streaming limitation) but inline links work perfectly.
 
+## Footnotes
+
+Footnotes are an extension feature (not part of CommonMark). A reference like this[^1] renders as an anchor immediately, and the definition renders in place, as its tokens arrive — its content is a real markdown sub-document.
+
+[^1]: Inside a definition, **bold**, *italic*, `code` and a [link](https://github.com/crwsolutions/ntokenizers) all parse normally.
+
+Definitions hold full block content, lists included:
+
+[^list]: A definition with a list:
+    - alpha
+    - beta
+    - gamma
+
+Definitions can span multiple lines; continuation lines join into one paragraph with a soft break.[^multi]
+
+[^multi]: This is the first line of the definition,
+    and this is the second line — joined with a line break.
+
+A definition works inside a blockquote too, following the uniform quote rule.[^q]
+
+> [^q]: This definition lives inside the quote,
+> and its continuation line follows the same rule.
+
+A dangling reference like[^missing] still emits its anchor; resolution is left to the browser.
+
 ## Tables
 
 | Feature          | Status  | Notes                          |

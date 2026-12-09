@@ -147,7 +147,8 @@ public enum MarkdownTokenType
     FootnoteReference,
 
     /// <summary>
-    /// Represents a footnote definition. Value contains the definition content. ID stored in Metadata.
+    /// Represents a footnote definition. Value is empty; the definition content is streamed as
+    /// a markdown sub-document through FootnoteDefinitionMetadata. ID stored in Metadata.
     /// </summary>
     FootnoteDefinition,
 

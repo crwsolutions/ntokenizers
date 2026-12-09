@@ -31,8 +31,8 @@ public abstract class MarkdownTokenizerTestBase
     /// <summary>
     /// Tokenizes <paramref name="markdown"/> and flattens the whole token tree into a single
     /// list: every top-level token, plus every token delivered through inline token handlers
-    /// (headings, blockquotes, custom containers, list items, indented code blocks, tables,
-    /// and language code blocks, recursively). Language code-block sub-tokens are consumed by no-op handlers
+    /// (headings, blockquotes, custom containers, footnote definitions, list items, indented
+    /// code blocks, tables, and language code blocks, recursively). Language code-block sub-tokens are consumed by no-op handlers
     /// unless <paramref name="cssTokens"/> is supplied, in which case CSS sub-tokens are
     /// captured into it. The second item is the concatenated text of the token stream.
     /// </summary>
@@ -75,6 +75,16 @@ public abstract class MarkdownTokenizerTestBase
                 // Custom containers stream a full markdown sub-document (paragraphs, block
                 // constructs, and nested containers); re-dispatch recursively like blockquotes.
                 await containerMeta.ParseInlinesAsync(async t =>
+                {
+                    tokens.Add(t);
+                    await RegisterInlineHandlers(t, tokens, cssTokens);
+                });
+            }
+            else if (token.Metadata is FootnoteDefinitionMetadata footnoteDefMeta)
+            {
+                // Footnote definitions stream a full markdown sub-document (paragraphs, block
+                // constructs, lists); re-dispatch recursively like blockquotes.
+                await footnoteDefMeta.ParseInlinesAsync(async t =>
                 {
                     tokens.Add(t);
                     await RegisterInlineHandlers(t, tokens, cssTokens);

@@ -34,7 +34,9 @@ public class FootnotesTests
     {
         var input = "[^1]: the note";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p class=\"footnote\" id=\"fn-1\">the note</p>", html);
+        // The definition is a container: its content is a full markdown sub-document, so
+        // the content renders as a paragraph inside the footnote container div.
+        Assert.Equal("<div class=\"footnote\" id=\"fn-1\">\n<p>the note</p>\n</div>", html);
     }
 
     [Fact]
@@ -42,7 +44,7 @@ public class FootnotesTests
     {
         var input = "See[^1].\n\n[^1]: the note";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal($"<p>See{Ref1}.</p>\n<p class=\"footnote\" id=\"fn-1\">the note</p>", html);
+        Assert.Equal($"<p>See{Ref1}.</p>\n<div class=\"footnote\" id=\"fn-1\">\n<p>the note</p>\n</div>", html);
     }
 
     [Fact]
@@ -50,7 +52,9 @@ public class FootnotesTests
     {
         var input = "[^1]: first\nsecond";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p class=\"footnote\" id=\"fn-1\">first<br/>second</p>", html);
+        // The definition's content is one sub-paragraph (the inner soft break stays a
+        // soft break), rendered inside the footnote container div.
+        Assert.Equal("<div class=\"footnote\" id=\"fn-1\">\n<p>first<br/>second</p>\n</div>", html);
     }
 
     [Fact]
@@ -112,7 +116,7 @@ public class FootnotesTests
     {
         var input = "> [^1]: quoted note";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<blockquote>\n<p class=\"footnote\" id=\"fn-1\">quoted note</p>\n</blockquote>", html);
+        Assert.Equal("<blockquote>\n<div class=\"footnote\" id=\"fn-1\">\n<p>quoted note</p>\n</div>\n</blockquote>", html);
     }
 
     [Fact]
