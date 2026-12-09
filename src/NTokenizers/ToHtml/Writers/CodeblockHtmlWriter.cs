@@ -242,7 +242,9 @@ internal class CodeblockHtmlWriter : BaseHtmlWriter, IAdditionalCssWriter
         bob.AppendLine();
         bob.AppendLine("/* === Footnotes === */");
         bob.AppendLine(".tok-footnote { font-size: 0.75em; vertical-align: super; line-height: 0; }");
-        bob.AppendLine(".footnote { font-size: 0.9em; }");
+        bob.AppendLine(".footnote { font-size: 0.9em; margin-top: 16px; padding-top: 8px; border-top: 1px solid #d0d7de; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; }");
+        bob.AppendLine(".footnote-label { grid-column: 1; margin: 0; }");
+        bob.AppendLine(".footnote > :not(.footnote-label) { grid-column: 2; margin-top: 0; }");
         bob.AppendLine();
 
         bob.AppendLine("/* === Custom containers (::: name) === */");

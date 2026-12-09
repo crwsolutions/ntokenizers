@@ -136,7 +136,9 @@ internal class InlineMarkdownTokenWriter : BaseHtmlWriter
                     // dangling reference (no definition in the stream) simply does not
                     // navigate.
                     var id = EscapeHtml(fnMeta.Id);
-                    await writer.WriteAsync($"<sup class=\"tok-footnote\"><a href=\"#fn-{id}\">[{id}]</a></sup>");
+                    // The anchor carries an id (fnref-) so the definition can link back to
+                    // it; the definition's label mirrors the reference marker.
+                    await writer.WriteAsync($"<sup class=\"tok-footnote\"><a href=\"#fn-{id}\" id=\"fnref-{id}\">[{id}]</a></sup>");
                 }
                 else
                 {
