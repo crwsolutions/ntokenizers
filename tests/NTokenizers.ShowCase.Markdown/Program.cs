@@ -177,6 +177,27 @@ class Program
         message = greet("World")
         ```
 
+        ## Table example
+
+        | Language | Paradigm | Run command   |
+        | -------- | -------- | ------------- |
+        | C#       | OOP      | dotnet run    |
+        | Python   | Multi    | python app.py |
+        | Rust     | Generic  | cargo run     |
+
+        > A table inside a blockquote:
+        >
+        > | Feature          | Status |
+        > | ---------------- | ------ |
+        > | Streaming parser | done   |
+        > | Quoted tables    | done   |
+
+        > > A table inside a nested quote:
+        > >
+        > > | A | B |
+        > > |---|---|
+        > > | 1 | 2 |
+
         ## Footnote example
         Footnotes carry **bold** and `code` content.
 
@@ -536,6 +557,57 @@ class Program
                     };
                     WriteOutput(colored, inlineToken.Value);
                 });
+            }
+            else if (token.Metadata is TableMetadata tableMetadata)
+            {
+                // Tables stream their structure: TableRow opens a row, TableCell a cell,
+                // TableAlignments the delimiter. Each row renders as one line of
+                // pipe-separated cells (grey pipes; the cell content goes through the
+                // regular inline rendering), and the alignments are replayed as a
+                // generated delimiter line.
+                var rowOpen = false;
+                await tableMetadata.ParseInlinesAsync(async inlineToken =>
+                {
+                    switch (inlineToken.TokenType)
+                    {
+                        case MarkdownTokenType.TableRow:
+                            if (rowOpen)
+                            {
+                                WriteOutput(new Markup("[grey]|[/]"), "|", "[grey]|[/]");
+                                rowOpen = false;
+                            }
+                            WriteOutputLineBreak();
+                            rowOpen = true;
+                            break;
+                        case MarkdownTokenType.TableCell:
+                            WriteOutput(new Markup("[grey]|[/]"), "|", "[grey]|[/]");
+                            break;
+                        case MarkdownTokenType.TableAlignments:
+                            if (rowOpen)
+                            {
+                                WriteOutput(new Markup("[grey]|[/]"), "|", "[grey]|[/]");
+                                rowOpen = false;
+                            }
+                            WriteOutputLineBreak();
+                            var cells = (tableMetadata.Alignments ?? new List<NTokenizers.Markdown.Metadata.Justify>())
+                                .Select(a => a switch
+                                {
+                                    NTokenizers.Markdown.Metadata.Justify.Center => ":--:",
+                                    NTokenizers.Markdown.Metadata.Justify.Right => "--:",
+                                    _ => "---"
+                                });
+                            var delimText = "|" + string.Join("|", cells) + "|";
+                            WriteOutput(new Markup($"[grey]{delimText}[/]"), delimText, $"[grey]{delimText}[/]");
+                            break;
+                        default:
+                            await RenderTokenAsync(inlineToken);
+                            break;
+                    }
+                });
+                if (rowOpen)
+                {
+                    WriteOutput(new Markup("[grey]|[/]"), "|", "[grey]|[/]");
+                }
             }
             else if (token.Metadata is PythonCodeBlockMetadata pythonMetadata)
             {
