@@ -151,4 +151,164 @@ public class MarkdownTokenizerTableTests : MarkdownTokenizerTestBase
         Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
         Assert.Equal(markdown, text);
     }
+
+    // Issue #83: a table inside a blockquote is ONE table. Every quoted row and the
+    // alignments land inside the single Table token, in the same shape the top-level
+    // parse produces; the delimiter row does not split off a degenerate row-less table.
+
+    [Fact]
+    public void TestTableInsideBlockquoteIsSingleTable()
+    {
+        var markdown = "> | A | B |\n> |---|---|\n> | 1 | 2 |\n> | 3 | 4 |";
+        var (tokens, text) = Tokenize(markdown);
+        var tableMetadata = tokens[1].Metadata as TableMetadata;
+
+        Assert.Equal(MarkdownTokenType.Blockquote, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Table, tokens[1].TokenType);
+        Assert.Equal(string.Empty, tokens[1].Value);
+
+        // Header row.
+        Assert.Equal(MarkdownTokenType.TableRow, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.TableCell, tokens[3].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[4].TokenType);
+        Assert.Equal(" A ", tokens[4].Value);
+        Assert.Equal(MarkdownTokenType.TableCell, tokens[5].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
+        Assert.Equal(" B ", tokens[6].Value);
+
+        // Alignments arrive in the SAME Table token, right after the header row.
+        Assert.Equal(MarkdownTokenType.TableAlignments, tokens[7].TokenType);
+        Assert.Equal(2, tableMetadata!.Alignments!.Count);
+
+        // Body rows follow in the same table.
+        Assert.Equal(MarkdownTokenType.TableRow, tokens[8].TokenType);
+        Assert.Equal(MarkdownTokenType.TableCell, tokens[9].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[10].TokenType);
+        Assert.Equal(" 1 ", tokens[10].Value);
+        Assert.Equal(MarkdownTokenType.TableCell, tokens[11].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[12].TokenType);
+        Assert.Equal(" 2 ", tokens[12].Value);
+        Assert.Equal(MarkdownTokenType.TableRow, tokens[13].TokenType);
+        Assert.Equal(MarkdownTokenType.TableCell, tokens[14].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[15].TokenType);
+        Assert.Equal(" 3 ", tokens[15].Value);
+        Assert.Equal(MarkdownTokenType.TableCell, tokens[16].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[17].TokenType);
+        Assert.Equal(" 4 ", tokens[17].Value);
+
+        Assert.Equal(18, tokens.Count); // no extra table, no stray tokens
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestTableInsideBlockquoteCrlf()
+    {
+        var markdown = "> | a | b |\r\n> |---|---|\r\n> | 1 | 2 |";
+        var (tokens, text) = Tokenize(markdown);
+        var tableMetadata = tokens[1].Metadata as TableMetadata;
+
+        Assert.Equal(MarkdownTokenType.Blockquote, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Table, tokens[1].TokenType);
+        Assert.Equal(2, tableMetadata!.Alignments!.Count);
+        Assert.Equal(1, tokens.Count(t => t.TokenType == MarkdownTokenType.Table));
+        Assert.Equal(markdown, text);
+    }
+
+    // Issue #83: the same single-table rule applies inside nested blockquotes; each level
+    // strips its own marker chain, so the table still arrives as one token.
+
+    [Fact]
+    public void TestTableInsideNestedBlockquoteIsSingleTable()
+    {
+        var markdown = "> > | A | B |\n> > |---|---|\n> > | 1 | 2 |";
+        var (tokens, text) = Tokenize(markdown);
+        var tableMetadata = tokens[2].Metadata as TableMetadata;
+
+        Assert.Equal(MarkdownTokenType.Blockquote, tokens[0].TokenType);
+        Assert.Equal(MarkdownTokenType.Blockquote, tokens[1].TokenType);
+        Assert.Equal(MarkdownTokenType.Table, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.TableRow, tokens[3].TokenType);
+        Assert.Equal(MarkdownTokenType.TableCell, tokens[4].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[5].TokenType);
+        Assert.Equal(" A ", tokens[5].Value);
+        Assert.Equal(MarkdownTokenType.TableCell, tokens[6].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[7].TokenType);
+        Assert.Equal(" B ", tokens[7].Value);
+        Assert.Equal(MarkdownTokenType.TableAlignments, tokens[8].TokenType);
+        Assert.Equal(2, tableMetadata!.Alignments!.Count);
+        Assert.Equal(MarkdownTokenType.TableRow, tokens[9].TokenType);
+        Assert.Equal(14, tokens.Count);
+        Assert.Equal(markdown, text);
+    }
+
+    // A quoted line that is not a table row ends the quoted table; the quote itself
+    // continues (the quoted paragraph after the table stays inside the same blockquote).
+
+    [Fact]
+    public void TestQuotedTableEndsAtNonTableQuotedLine()
+    {
+        var markdown = "> | a | b |\n> |---|---|\n> after";
+        var (tokens, text) = Tokenize(markdown);
+
+        Assert.Equal(1, tokens.Count(t => t.TokenType == MarkdownTokenType.Table));
+        Assert.Equal(1, tokens.Count(t => t.TokenType == MarkdownTokenType.Blockquote));
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.TableAlignments);
+        // The paragraph after the table is inside the same quote.
+        var paragraphIndex = tokens.FindIndex(t => t.TokenType == MarkdownTokenType.ParagraphBlockStart);
+        var lastTableIndex = tokens.FindLastIndex(t => t.TokenType == MarkdownTokenType.TableAlignments);
+        Assert.True(paragraphIndex > lastTableIndex);
+        Assert.Equal(markdown, text);
+    }
+
+    // An unquoted '|' line does not continue the quoted table: the quote ends there and
+    // the line is parsed in the outer scope (no cross-marker chaining, streaming intact).
+
+    [Fact]
+    public void TestQuotedTableEndsAtUnquotedPipeLine()
+    {
+        var markdown = "> | a | b |\n> |---|---|\n| c | d |";
+        var (tokens, text) = Tokenize(markdown);
+
+        // The quoted table (header + alignments) and the outer table are separate.
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.Table));
+        Assert.Equal(markdown, text);
+    }
+
+    // Regression: the contexts that already produced a single table keep doing so.
+
+    [Fact]
+    public void TestTableInsideListItemIsSingleTable()
+    {
+        var markdown = "- | a | b |\n  |---|---|\n  | 1 | 2 |";
+        var (tokens, text) = Tokenize(markdown);
+
+        Assert.Equal(1, tokens.Count(t => t.TokenType == MarkdownTokenType.Table));
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.TableRow));
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.TableAlignments);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestTableInsideBlockquotedListItemIsSingleTable()
+    {
+        var markdown = "> - | a | b |\n>   |---|---|\n>   | 1 | 2 |";
+        var (tokens, text) = Tokenize(markdown);
+
+        Assert.Equal(1, tokens.Count(t => t.TokenType == MarkdownTokenType.Table));
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.TableRow));
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.TableAlignments);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestTableInsideCustomContainerIsSingleTable()
+    {
+        var markdown = "::: note\n| a | b |\n|---|---|\n| 1 | 2 |\n:::";
+        var (tokens, text) = Tokenize(markdown);
+
+        Assert.Equal(1, tokens.Count(t => t.TokenType == MarkdownTokenType.Table));
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.TableRow));
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.TableAlignments);
+        Assert.Equal(markdown, text);
+    }
 }

@@ -175,6 +175,21 @@ A dangling reference like[^missing] still emits its anchor; resolution is left t
 | Link references  | ❌ No   | Requires full document buffer  |
 | HTML blocks      | ❌ No   | Inline pass-through only       |
 
+### Inside a blockquote
+
+A table inside a quote is still one table — one region, alignments included:
+
+> | Feature          | Status  | Notes                      |
+> | ---------------- | ------- | -------------------------- |
+> | Streaming parser | ✅ Done | Character-by-character     |
+> | Quoted tables    | ✅ Done | One table per quoted block |
+
+Tables survive nesting too:
+
+> > | A  | B  |
+> > | -- | -- |
+> > | 1  | 2  |
+
 ## Horizontal rules
 
 ---
