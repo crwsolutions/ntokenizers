@@ -329,6 +329,27 @@ public class BlockQuotesTests
         Assert.Equal("<blockquote>\n<p>foo</p>\n<h1>bar</h1>\n</blockquote>", html);
     }
 
+    // Issue #83: a table inside a blockquote renders as ONE table (one bordered region),
+    // not one region per quoted line.
+    [Fact]
+    public void QuotedTableRendersAsOneTable()
+    {
+        var input = "> | A | B |\n> |---|---|\n> | 1 | 2 |";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal(
+            "<blockquote>\n" +
+            "<table>\n" +
+            "<thead>\n" +
+            "<tr><td style=\"text-align:left\"> A </td><td style=\"text-align:left\"> B </td></tr>\n" +
+            "</thead>\n" +
+            "<tbody>\n" +
+            "<tr><td style=\"text-align:left\"> 1 </td><td style=\"text-align:left\"> 2 </td></tr>\n" +
+            "</tbody>\n" +
+            "</table>\n" +
+            "</blockquote>",
+            html);
+    }
+
     [Fact]
     public void Example_252()
     {

@@ -1620,15 +1620,17 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         }
 
         // The table rows are streamed when the client handler calls
-        // metadata.ParseInlinesAsync; the post-emit work (the optional closing pipe
-        // consumption) runs right after the awaited emit.
+        // metadata.ParseInlinesAsync; the awaited emit completes the whole table. The
+        // sub-tokenizer consumes through the table's last line ending and stops at the
+        // next line start or end of stream, so the parent has nothing left to consume
+        // here (the optional closing pipe read this replaced was unreachable: the
+        // sub-tokenizer claims every following line that starts with '|'). Inside a
+        // quote the metadata carries this level's depth so the sub-tokenizer chains the
+        // table across the quoted lines (issue #83): each continuation line starts with
+        // this level's marker chain, which the sub-tokenizer strips before deciding on
+        // the row.
         await _onToken(new MarkdownToken(MarkdownTokenType.Table, string.Empty,
-            new TableMetadata(Reader, Bob, _lookaheadBuffer)));
-
-        if (Peek() == '|')
-        {
-            Read();
-        }
+            new TableMetadata(Reader, Bob, _lookaheadBuffer, _depth)));
 
         return true;
     }
