@@ -1,18 +1,8 @@
 {
   "profiles": {
-    "WSL": {
-      "commandName": "WSL2",
-      "distributionName": ""
-    },
-    "MarkdownViewer example.md (Package)": {
-      "commandName": "MsixPackage",
+    "MarkdownViewer (example.md)": {
+      "commandName": "Project",
       "commandLineArgs": "example.md"
-    },
-    "MarkdownViewer (Package)": {
-      "commandName": "MsixPackage"
-    },
-    "MarkdownViewer (Unpackaged)": {
-      "commandName": "Project"
     }
   }
 }
