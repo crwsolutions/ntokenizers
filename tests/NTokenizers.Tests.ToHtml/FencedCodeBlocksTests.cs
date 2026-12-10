@@ -316,9 +316,8 @@ public class FencedCodeBlocksTests
         var input = "    ```\n    aaa\n    ```";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
         // Matches the CommonMark spec: four leading columns make this an indented code
-        // block (not a fence), so the '```' lines are literal content and the block ends
-        // at end of stream (no trailing newline).
-        Assert.Equal("<pre><code>```\naaa\n```</code></pre>", html);
+        // block (not a fence), so the '```' lines are literal content.
+        Assert.Equal("<pre><code>```\naaa\n```\n</code></pre>", html);
     }
 
     [Fact]

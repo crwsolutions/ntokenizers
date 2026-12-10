@@ -72,7 +72,7 @@ public class ListsTests
     {
         var input = "-   foo\n\n    notcode\n\n-   foo\n\n<!-- -->\n\n    code";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ul>\n<li>\n<p>  foo</p>\n<p>  notcode</p>\n</li>\n<li>\n<p>  foo</p>\n</li>\n</ul><p><!-- --></p>\n<pre><code>code</code></pre>", html);
+        Assert.Equal("<ul>\n<li>\n<p>  foo</p>\n<p>  notcode</p>\n</li>\n<li>\n<p>  foo</p>\n</li>\n</ul><p><!-- --></p>\n<pre><code>code\n</code></pre>", html);
     }
 
     [Fact]

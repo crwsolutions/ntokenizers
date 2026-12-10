@@ -11,7 +11,8 @@ namespace Markdown;
 /// (the word rule of the main loop: a word is emitted at every space that follows more
 /// than one buffered character, so the emitted token includes the triggering space).
 /// Blank lines inside the block are held until the next line is known, so they are merged
-/// into the content of the following code line.
+/// into the content of the following code line. A trailing blank run is not the block's
+/// content, and the block's last line leaves its line ending in the stream as separation.
 /// </summary>
 public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
 {
@@ -33,9 +34,9 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
     }
 
     // Example 107: a simple indented code block, one Text token per word. A line ending is
-    // only included when the input line has one (the final line does not), so the token
-    // stream stays faithful to the input. The first four columns of indentation are stripped
-    // from the code content.
+    // included when the input line has one and the block continues; the block's last line
+    // leaves its ending to the stream. The first four columns of indentation
+    // are stripped from the code content.
     [Fact]
     public void TestSimpleIndentedCodeBlock()
     {
@@ -129,7 +130,8 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         var (tokens, text) = Tokenize(markdown);
         AssertTokens(tokens,
             (MarkdownTokenType.IndentedCodeBlock, string.Empty),
-            (MarkdownTokenType.Text, "foo\n"),
+            (MarkdownTokenType.Text, "foo"),
+            (MarkdownTokenType.Text, "\n"), // the block's last line ending (separation)
             (MarkdownTokenType.ParagraphBlockStart, string.Empty),
             (MarkdownTokenType.Text, "bar"),
             (MarkdownTokenType.ParagraphBlockEnd, string.Empty));
@@ -145,7 +147,7 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         var (tokens, text) = Tokenize(markdown);
         Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Heading);
         Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.IndentedCodeBlock));
-        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Text && t.Value == "foo\n");
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Text && t.Value == "foo");
         Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.HorizontalRule && t.Value == "------");
         Assert.Equal(markdown, text);
     }
@@ -164,12 +166,12 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         Assert.Equal(markdown, text);
     }
 
-    // Example 117: leading and trailing blank lines are not part of the block. (The blank
-    // lines before the block are emitted as plain whitespace Text tokens, matching the
-    // existing behavior for leading blank lines; the writer drops them. The trailing blank
-    // line after the block is dropped by the content tokenizer's pending blank buffer.)
+    // Example 117: leading and trailing blank lines are not part of the block. The blank
+    // lines before the block are emitted as plain whitespace Text tokens (the existing
+    // behavior); a trailing blank run is left untouched and the tokenizer that owns it emits
+    // it, so every line ending of the input reaches the stream.
     [Fact]
-    public void TestTrailingBlankLinesAreDropped()
+    public void TestTrailingBlankLinesAreNotPartOfTheBlock()
     {
         var markdown = "\n    \n    foo\n    \n";
         var (tokens, text) = Tokenize(markdown);
@@ -177,10 +179,10 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
             (MarkdownTokenType.Text, "\n"),
             (MarkdownTokenType.Text, "    \n"),
             (MarkdownTokenType.IndentedCodeBlock, string.Empty),
-            (MarkdownTokenType.Text, "foo\n"));
-        // The leading blank lines are emitted as plain text tokens, but the trailing blank
-        // line after the block is dropped, so the token text lacks the final line ending.
-        Assert.Equal("\n    \nfoo\n", TokenText(tokens));
+            (MarkdownTokenType.Text, "foo"),
+            (MarkdownTokenType.Text, "\n"), // the block's last line ending (separation)
+            (MarkdownTokenType.Text, "    \n")); // the trailing blank line
+        Assert.Equal("\n    \nfoo\n    \n", TokenText(tokens));
         Assert.Equal(markdown, text);
     }
 
@@ -215,8 +217,9 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         Assert.Equal(markdown, text);
     }
 
-    // A blank line followed by a non-indented line ends the block; the blank line is dropped
-    // (it is not part of the block, so it is not in the token text either).
+    // A blank line followed by a non-indented line ends the block. The blank line is not the
+    // block's content: the block's last line leaves its line ending in the stream and the
+    // blank line's own ending follows it, both as separation.
     [Fact]
     public void TestBlankLineFollowedByTextEndsBlock()
     {
@@ -224,17 +227,18 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         var (tokens, text) = Tokenize(markdown);
         AssertTokens(tokens,
             (MarkdownTokenType.IndentedCodeBlock, string.Empty),
-            (MarkdownTokenType.Text, "foo\n"),
+            (MarkdownTokenType.Text, "foo"),
+            (MarkdownTokenType.Text, "\n"), // the block's last line ending (separation)
+            (MarkdownTokenType.Text, "\n"), // the blank line
             (MarkdownTokenType.ParagraphBlockStart, string.Empty),
             (MarkdownTokenType.Text, "bar"),
             (MarkdownTokenType.ParagraphBlockEnd, string.Empty));
-        // The blank line between the block and the paragraph is not part of the block, so it
-        // is not in the token text; the paragraph content is.
-        Assert.Equal("foo\nbar", TokenText(tokens));
+        Assert.Equal("foo\n\nbar", TokenText(tokens));
         Assert.Equal(markdown, text);
     }
 
-    // A blank line at the end of the stream ends the block; the blank line is dropped.
+    // A blank line at the end of the stream ends the block. End of stream is not special:
+    // the block's last line ending and the blank line are both emitted.
     [Fact]
     public void TestBlankLineAtEndOfStreamEndsBlock()
     {
@@ -242,9 +246,10 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         var (tokens, text) = Tokenize(markdown);
         AssertTokens(tokens,
             (MarkdownTokenType.IndentedCodeBlock, string.Empty),
-            (MarkdownTokenType.Text, "foo\n"));
-        // The trailing blank line is not part of the block, so only the code content is in the token text.
-        Assert.Equal("foo\n", TokenText(tokens));
+            (MarkdownTokenType.Text, "foo"),
+            (MarkdownTokenType.Text, "\n"), // the block's last line ending (separation)
+            (MarkdownTokenType.Text, "\n")); // the trailing blank line
+        Assert.Equal("foo\n\n", TokenText(tokens));
         Assert.Equal(markdown, text);
     }
 
@@ -257,7 +262,9 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         AssertTokens(tokens,
             (MarkdownTokenType.IndentedCodeBlock, string.Empty),
             (MarkdownTokenType.Text, "indented "),
-            (MarkdownTokenType.Text, "code\n"),
+            (MarkdownTokenType.Text, "code"),
+            (MarkdownTokenType.Text, "\n"), // the block's last line ending (separation)
+            (MarkdownTokenType.Text, "\n"), // the blank line
             (MarkdownTokenType.ParagraphBlockStart, string.Empty),
             (MarkdownTokenType.Text, "paragraph"),
             (MarkdownTokenType.ParagraphBlockEnd, string.Empty),
@@ -277,7 +284,8 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         var (tokens, text) = Tokenize(markdown);
         AssertTokens(tokens,
             (MarkdownTokenType.IndentedCodeBlock, string.Empty),
-            (MarkdownTokenType.Text, "foo\n"),
+            (MarkdownTokenType.Text, "foo"),
+            (MarkdownTokenType.Text, "\n"), // the block's last line ending, CRLF normalized
             (MarkdownTokenType.ParagraphBlockStart, string.Empty),
             (MarkdownTokenType.Text, "bar"),
             (MarkdownTokenType.ParagraphBlockEnd, string.Empty),

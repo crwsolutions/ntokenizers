@@ -31,87 +31,74 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         if (PeekAhead(0) == '*' && PeekAhead(1) == '*' && PeekAhead(2) == '*' && PeekAhead(3) != '*'
             && !PrecededByWordCharacter())
         {
-            await EmitTextAsync();
-            Read();
-            Read();
-            Read();
-
             var content = new StringBuilder();
-            while (Peek() != -1)
+            int i = 3;
+            while (PeekAhead(i) != '\0')
             {
-                if (PeekAhead(0) == '*' && PeekAhead(1) == '*' && PeekAhead(2) == '*')
+                if (PeekAhead(i) == '*' && PeekAhead(i + 1) == '*' && PeekAhead(i + 2) == '*')
                 {
                     // Closing ***, emit bold italic
-                    Read();
-                    Read();
-                    Read();
+                    await EmitTextAsync();
+                    Consume(i + 3);
                     await _onToken(new MarkdownToken(MarkdownTokenType.BoldItalic, content.ToString()));
                     return true;
                 }
-                if (PeekAhead(0) == '*' && PeekAhead(1) == '*' && PeekAhead(2) != '*')
+                if (PeekAhead(i) == '*' && PeekAhead(i + 1) == '*' && PeekAhead(i + 2) != '*')
                 {
                     // Closing **, fall back to bold with leading * as text
-                    Read();
-                    Read();
+                    await EmitTextAsync();
+                    Consume(i + 2);
                     await _onToken(new MarkdownToken(MarkdownTokenType.Bold, "*" + content.ToString()));
                     return true;
                 }
-                AppendEscapedChar(content);
+                i += AppendScanned(content, i);
             }
 
-            // No closing found, treat as text
-            _buffer.Append("***").Append(content);
-            return true;
+            return false;
         }
 
         // Check for **
         if (PeekAhead(0) == '*' && PeekAhead(1) == '*')
         {
-            await EmitTextAsync();
-            Read();
-            Read();
-
             // Read bold text until closing **
             var boldText = new StringBuilder();
-            while (Peek() != -1)
+            int i = 2;
+            while (PeekAhead(i) != '\0')
             {
-                if (PeekAhead(0) == '*' && PeekAhead(1) == '*')
+                if (PeekAhead(i) == '*' && PeekAhead(i + 1) == '*')
                 {
-                    Read();
-                    Read();
+                    await EmitTextAsync();
+                    Consume(i + 2);
                     await _onToken(new MarkdownToken(MarkdownTokenType.Bold, boldText.ToString()));
                     return true;
                 }
-                AppendEscapedChar(boldText);
+                i += AppendScanned(boldText, i);
             }
 
-            // No closing found, treat as text
-            _buffer.Append("**").Append(boldText);
-            return true;
+            return false;
         }
 
-        // Check for single *
-        if (PeekAhead(0) == '*')
+        // Check for a single *. A run of two or more belongs to the longer branches above, so
+        // this branch requires the run to stop after one: otherwise a failed ** attempt would
+        // fall through here and read the rest of its own opening run as the closing delimiter.
+        if (PeekAhead(0) == '*' && PeekAhead(1) != '*')
         {
-            await EmitTextAsync();
-            Read();
-
             // Read italic text until closing *
             var italicText = new StringBuilder();
-            while (Peek() != -1)
+            int i = 1;
+            while (PeekAhead(i) != '\0')
             {
-                if (Peek() == '*')
+                if (PeekAhead(i) == '*')
                 {
-                    Read();
+                    await EmitTextAsync();
+                    Consume(i + 1);
                     await _onToken(new MarkdownToken(MarkdownTokenType.Italic, italicText.ToString()));
                     return true;
                 }
-                AppendEscapedChar(italicText);
+                i += AppendScanned(italicText, i);
             }
 
-            // No closing found, treat as text
-            _buffer.Append('*').Append(italicText);
-            return true;
+            return false;
         }
 
         // Underscores between word characters are literal, not emphasis delimiters.
@@ -123,113 +110,78 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         // Check for ___ (bold italic with underscores), but not four or more.
         if (PeekAhead(0) == '_' && PeekAhead(1) == '_' && PeekAhead(2) == '_' && PeekAhead(3) != '_')
         {
-            await EmitTextAsync();
-            Read();
-            Read();
-            Read();
-
             var content = new StringBuilder();
-            while (Peek() != -1)
+            int i = 3;
+            while (PeekAhead(i) != '\0')
             {
-                if (PeekAhead(0) == '_' && PeekAhead(1) == '_' && PeekAhead(2) == '_')
+                if (PeekAhead(i) == '_' && PeekAhead(i + 1) == '_' && PeekAhead(i + 2) == '_')
                 {
-                    Read();
-                    Read();
-                    Read();
+                    await EmitTextAsync();
+                    Consume(i + 3);
                     await _onToken(new MarkdownToken(MarkdownTokenType.BoldItalic, content.ToString()));
                     return true;
                 }
-                if (PeekAhead(0) == '_' && PeekAhead(1) == '_' && PeekAhead(2) != '_')
+                if (PeekAhead(i) == '_' && PeekAhead(i + 1) == '_' && PeekAhead(i + 2) != '_')
                 {
-                    Read();
-                    Read();
+                    await EmitTextAsync();
+                    Consume(i + 2);
                     await _onToken(new MarkdownToken(MarkdownTokenType.Bold, "_" + content.ToString()));
                     return true;
                 }
-                AppendEscapedChar(content);
+                i += AppendScanned(content, i);
             }
 
-            // No closing found, treat as text
-            _buffer.Append("___").Append(content);
-            return true;
+            return false;
         }
 
         // Handle __bold__ syntax
         if (PeekAhead(0) == '_' && PeekAhead(1) == '_')
         {
-            await EmitTextAsync();
-            Read();
-            Read();
             var boldText = new StringBuilder();
-            while (Peek() != -1)
+            int i = 2;
+            while (PeekAhead(i) != '\0')
             {
-                if (PeekAhead(0) == '_' && PeekAhead(1) == '_')
+                if (PeekAhead(i) == '_' && PeekAhead(i + 1) == '_')
                 {
-                    Read(); Read();
+                    await EmitTextAsync();
+                    Consume(i + 2);
                     await _onToken(new MarkdownToken(MarkdownTokenType.Bold, boldText.ToString()));
                     return true;
                 }
-                AppendEscapedChar(boldText);
+                i += AppendScanned(boldText, i);
             }
-            _buffer.Append("__").Append(boldText);
-            // The leading "__" was already consumed above, so the caller must not append the
-            // current character again; return true so the stream is left at the correct position.
-            return true;
+
+            return false;
         }
 
         // Handle _italic_ syntax
         if (PeekAhead(0) == '_' && PeekAhead(1) != '_')
         {
-            await EmitTextAsync();
-            Read();
             var italicText = new StringBuilder();
-            while (Peek() != -1)
+            int i = 1;
+            while (PeekAhead(i) != '\0')
             {
-                if (Peek() != '_')
-                {
-                    AppendEscapedChar(italicText);
-                    continue;
-                }
                 // An underscore flanked by word characters on both sides cannot close
                 // emphasis (CommonMark: such a run is both-flanking and not followed by
                 // punctuation), so it stays literal inside the open emphasis.
-                if (italicText.Length > 0
+                bool bothFlanking = italicText.Length > 0
                     && char.IsLetterOrDigit(italicText[italicText.Length - 1])
-                    && char.IsLetterOrDigit((char)PeekAhead(1)))
+                    && char.IsLetterOrDigit(PeekAhead(i + 1));
+                if (PeekAhead(i) == '_' && !bothFlanking)
                 {
-                    Read();
-                    italicText.Append('_');
-                    continue;
+                    await EmitTextAsync();
+                    Consume(i + 1);
+                    await _onToken(new MarkdownToken(MarkdownTokenType.Italic, italicText.ToString()));
+                    return true;
                 }
-                Read();
-                await _onToken(new MarkdownToken(MarkdownTokenType.Italic, italicText.ToString()));
-                return true;
+
+                i += AppendScanned(italicText, i);
             }
-            _buffer.Append('_').Append(italicText);
-            // The leading "_" was already consumed above, so the caller must not append the
-            // current character again; return true so the stream is left at the correct position.
-            return true;
+
+            return false;
         }
 
         return false;
-    }
-
-    /// <summary>
-    /// Reads the next character of emphasis content and appends it to the given builder,
-    /// resolving backslash escapes (a backslash before an ASCII punctuation character is
-    /// dropped, keeping only the punctuation character).
-    /// </summary>
-    private void AppendEscapedChar(StringBuilder content)
-    {
-        if (Peek() == '\\' && AsciiPunctuation.Contains((char)PeekAhead(1)))
-        {
-            char escaped = (char)PeekAhead(1);
-            Read(); // Consume the backslash.
-            Read(); // Consume the escaped character.
-            content.Append(escaped);
-            return;
-        }
-        content.Append((char)Read());
     }
 
     internal async Task<bool> TryParseInlineCodeAsync()
@@ -239,64 +191,51 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         // Count the opening backtick run. The closing delimiter must be a backtick run of the
         // same length; shorter runs inside the code span are content and must not close it.
         int openLength = 0;
-        while (Peek() == '`')
+        while (PeekAhead(openLength) == '`')
         {
-            Read();
             openLength++;
         }
 
-        await EmitTextAsync();
-
-        // Keep reading (including whitespace and line breaks, which are preserved) until a
-        // backtick run of exactly the opening length closes the span, or end of stream.
+        // Scan the span (whitespace and line breaks are content) for a backtick run of exactly
+        // the opening length. Nothing is read while scanning: the characters are only looked at.
         var code = new StringBuilder();
-        var foundClose = false;
-        while (Peek() != -1)
+        int i = openLength;
+        int closeAt = -1;
+        while (PeekAhead(i) != '\0')
         {
-            char c = (char)Read();
+            char c = PeekAhead(i);
             if (c != '`')
             {
                 code.Append(c);
+                i++;
                 continue;
             }
 
             int runLength = 1;
-            while (Peek() == '`')
+            while (PeekAhead(i + runLength) == '`')
             {
-                Read();
                 runLength++;
             }
 
             if (runLength == openLength)
             {
-                foundClose = true;
+                closeAt = i + runLength;
                 break;
             }
 
             code.Append('`', runLength);
+            i += runLength;
         }
 
-        if (foundClose)
+        // No closing run: the opening backtick(s) are unpaired, so this is literal text.
+        if (closeAt < 0)
         {
-            await _onToken(new MarkdownToken(MarkdownTokenType.CodeInline, code.ToString()));
-            return true;
+            return false;
         }
 
-        // No closing run was found, so this is not a real code span (the opening backtick(s)
-        // are unpaired). The backtick(s) are literal text and the scanned content must go
-        // through the normal inline pipeline (backslash escapes, raw HTML, etc.) rather than
-        // being swallowed raw to end of stream. Emit the backtick(s) and re-queue the content
-        // so the caller processes it character by character.
-        for (int i = 0; i < openLength; i++)
-        {
-            _buffer.Append('`');
-        }
-
-        for (int i = 0; i < code.Length; i++)
-        {
-            _lookaheadBuffer.Enqueue(code[i]);
-        }
-
+        await EmitTextAsync();
+        Consume(closeAt);
+        await _onToken(new MarkdownToken(MarkdownTokenType.CodeInline, code.ToString()));
         return true;
     }
 
@@ -586,50 +525,56 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
     {
         if (Peek() != '~') return false;
 
-        await EmitTextAsync();
-        Read(); // Consume opening ~
-
-        // Read subscript text until closing ~
+        // Read subscript text until closing ~, staying on this line.
         var subText = new StringBuilder();
-        while (Peek() != -1 && Peek() != '\n')
+        int i = 1;
+        while (true)
         {
-            char c = (char)Read();
+            char c = PeekAhead(i);
+            if (c == '\0' || c == '\n')
+            {
+                break;
+            }
             if (c == '~')
             {
+                await EmitTextAsync();
+                Consume(i + 1);
                 await _onToken(new MarkdownToken(MarkdownTokenType.Subscript, subText.ToString()));
                 return true;
             }
             subText.Append(c);
+            i++;
         }
 
-        // No closing found, treat as text
-        _buffer.Append('~').Append(subText);
-        return true;
+        return false;
     }
 
     internal async Task<bool> TryParseSuperscriptAsync()
     {
         if (Peek() != '^') return false;
 
-        await EmitTextAsync();
-        Read(); // Consume opening ^
-
-        // Read superscript text until closing ^
+        // Read superscript text until closing ^, staying on this line.
         var supText = new StringBuilder();
-        while (Peek() != -1 && Peek() != '\n')
+        int i = 1;
+        while (true)
         {
-            char c = (char)Read();
+            char c = PeekAhead(i);
+            if (c == '\0' || c == '\n')
+            {
+                break;
+            }
             if (c == '^')
             {
+                await EmitTextAsync();
+                Consume(i + 1);
                 await _onToken(new MarkdownToken(MarkdownTokenType.Superscript, supText.ToString()));
                 return true;
             }
             supText.Append(c);
+            i++;
         }
 
-        // No closing found, treat as text
-        _buffer.Append('^').Append(supText);
-        return true;
+        return false;
     }
 
     internal async Task<bool> TryParseStrikethroughAsync()
@@ -637,27 +582,23 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         if (PeekAhead(0) != '~' || PeekAhead(1) != '~')
             return false;
 
-        await EmitTextAsync();
-        Read(); // Consume first ~
-        Read(); // Consume second ~
-
-        // Read strikethrough text until closing ~~
+        // Read strikethrough text until closing ~~.
         var delText = new StringBuilder();
-        while (Peek() != -1)
+        int i = 2;
+        while (PeekAhead(i) != '\0')
         {
-            if (PeekAhead(0) == '~' && PeekAhead(1) == '~')
+            if (PeekAhead(i) == '~' && PeekAhead(i + 1) == '~')
             {
-                Read();
-                Read();
+                await EmitTextAsync();
+                Consume(i + 2);
                 await _onToken(new MarkdownToken(MarkdownTokenType.Strikethrough, delText.ToString()));
                 return true;
             }
-            delText.Append((char)Read());
+            delText.Append((char)PeekAhead(i));
+            i++;
         }
 
-        // No closing found, treat as text
-        _buffer.Append("~~").Append(delText);
-        return true;
+        return false;
     }
 
     internal async Task<bool> TryParseInsertedTextAsync()
@@ -665,33 +606,28 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         if (PeekAhead(0) != '+' || PeekAhead(1) != '+')
             return false;
 
-        await EmitTextAsync();
-        Read(); // Consume first +
-        Read(); // Consume second +
-
-        // Read inserted text until closing ++
+        // Read inserted text until closing ++, staying on this line.
         var insText = new StringBuilder();
+        int i = 2;
         while (true)
         {
-            var ch = Peek();
-            if (ch == -1 || ch == '\n')
+            char c = PeekAhead(i);
+            if (c == '\0' || c == '\n')
             {
                 break;
             }
-
-            if (ch == '+' && PeekAhead(1) == '+')
+            if (c == '+' && PeekAhead(i + 1) == '+')
             {
-                Read();
-                Read();
+                await EmitTextAsync();
+                Consume(i + 2);
                 await _onToken(new MarkdownToken(MarkdownTokenType.InsertedText, insText.ToString()));
                 return true;
             }
-            insText.Append((char)Read());
+            insText.Append(c);
+            i++;
         }
 
-        // No closing found, treat as text
-        _buffer.Append("++").Append(insText);
-        return true;
+        return false;
     }
 
     // Matches a typographic replacement at the current stream position: the parenthesized
@@ -775,27 +711,23 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             return false;
         }
 
-        await EmitTextAsync();
-        Read(); // Consume first =
-        Read(); // Consume second =
-
-        // Read marked text until closing ==
+        // Read marked text until closing ==.
         var markedText = new StringBuilder();
-        while (Peek() != -1)
+        int i = 2;
+        while (PeekAhead(i) != '\0')
         {
-            if (PeekAhead(0) == '=' && PeekAhead(1) == '=')
+            if (PeekAhead(i) == '=' && PeekAhead(i + 1) == '=')
             {
-                Read();
-                Read();
+                await EmitTextAsync();
+                Consume(i + 2);
                 await _onToken(new MarkdownToken(MarkdownTokenType.MarkedText, markedText.ToString()));
                 return true;
             }
-            markedText.Append((char)Read());
+            markedText.Append((char)PeekAhead(i));
+            i++;
         }
 
-        // No closing found, treat as text
-        _buffer.Append("==").Append(markedText);
-        return true;
+        return false;
     }
 
     internal async Task EmitTextAsync()
@@ -805,6 +737,44 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             await _onToken(new MarkdownToken(MarkdownTokenType.Text, _buffer.ToString()));
             _buffer.Clear();
         }
+    }
+
+    /// <summary>
+    /// Consumes the next <paramref name="count"/> characters of the stream, from the start of
+    /// the construct including its opening delimiter.
+    /// </summary>
+    /// <remarks>
+    /// Every inline construct validates its closing delimiter with <c>PeekAhead</c> before it
+    /// touches the stream, so a construct that does not match simply returns false and the
+    /// caller processes the characters as text. Committing the scan is then a plain forward
+    /// read of exactly the characters the scan walked over.
+    /// </remarks>
+    private void Consume(int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            Read();
+        }
+    }
+
+    /// <summary>
+    /// Appends the character at scan offset <paramref name="offset"/> to <paramref name="content"/>
+    /// and returns how many characters it spans.
+    /// </summary>
+    /// <remarks>
+    /// A backslash before an ASCII punctuation character is an escape: the punctuation character
+    /// is the content and both characters are consumed. Anything else is content as it is.
+    /// </remarks>
+    private int AppendScanned(StringBuilder content, int offset)
+    {
+        if (PeekAhead(offset) == '\\' && AsciiPunctuation.Contains(PeekAhead(offset + 1)))
+        {
+            content.Append((char)PeekAhead(offset + 1));
+            return 2;
+        }
+
+        content.Append((char)PeekAhead(offset));
+        return 1;
     }
 
     /// <summary>
@@ -900,34 +870,30 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             return false;
         }
 
-        await EmitTextAsync();
-        Read(); // Consume <
-
-        // Read the span up to the first closing angle bracket (or end of stream when absent).
+        // Read the span up to the first closing angle bracket, without consuming it.
         var content = new StringBuilder();
-        while (Peek() != -1 && Peek() != '>')
+        int i = 1;
+        while (PeekAhead(i) != '\0' && PeekAhead(i) != '>')
         {
-            content.Append((char)Read());
+            content.Append((char)PeekAhead(i));
+            i++;
         }
 
-        // An autolink is a bracketed URI or email address; consume the closing '>' as well.
+        // No closing found: the whole span is plain text and nothing is consumed.
+        if (PeekAhead(i) != '>')
+        {
+            return false;
+        }
+
+        await EmitTextAsync();
+        Consume(i + 1); // the '<', the span and the '>'
+
+        // An autolink is a bracketed URI or email address.
         if (await TryParseAutolinkAsync(content.ToString()))
         {
-            if (Peek() == '>')
-            {
-                Read();
-            }
             return true;
         }
 
-        if (Peek() != '>')
-        {
-            // No closing found: treat the whole span as plain text.
-            _buffer.Append('<').Append(content);
-            return true;
-        }
-
-        Read(); // Consume >
         await _onToken(new MarkdownToken(MarkdownTokenType.HtmlTag, "<" + content + ">"));
         return true;
     }

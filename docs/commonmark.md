@@ -14,7 +14,7 @@ This page lists all documented differences. The intended output is defined by th
 These properties apply to the NTokenizers library as a whole, not only to the ToHtml output:
 
 - **Streaming with bounded lookahead.** Tokenizers process input character-by-character and must keep emitting tokens while input arrives. Lookahead is limited to what the stream can buffer (typically 1-4 characters). A tokenizer never requires unbounded future input to decide on a token, which rules out whole-document analysis.
-- **Whitespace is preserved.** CommonMark removes or normalizes some whitespace and newlines; this library keeps whitespace in the token stream. Dropping whitespace would break the layout, because the token stream is also used to generate console output.
+- **Whitespace is preserved, and every line ending appears in the token stream exactly once.** CommonMark removes or normalizes some whitespace and newlines; this library keeps them, because the token stream is also used to generate console output. The Markdown tokenizer follows a *block-separator whitespace contract*: no block parser consumes the line ending of the line it parses, the tokenizer loop that owns a line emits it as whitespace-only text right after that line's tokens; structural decoration may be consumed but a line ending never is; a line belongs to the innermost container whose markers it carries, and that owner emits its ending; and end of stream is not special, so trailing newlines are emitted like any others. Windows `\r\n` input normalizes to `\n` in the stream. This is a property of the token stream, not of the HTML: CommonMark says nothing about token streams, so the contract costs no conformance.
 - **Paragraph tokens are not mandatory.** Emitting paragraph tokens is not a requirement of the tokenizer (for example, paragraph tokens are not emitted inside lists).
 
 ## ToHtml output deviations
@@ -105,7 +105,7 @@ The following CommonMark features are intentionally not supported due to the str
 
 ## Conformance status
 
-As of this release, **188 of the 652** [CommonMark 0.31.2 spec examples](https://spec.commonmark.org/0.31.2/) produce byte-identical output through `MarkdownConverter.ToHtml()`.
+As of this release, **213 of the 652** [CommonMark 0.31.2 spec examples](https://spec.commonmark.org/0.31.2/) produce byte-identical output through `MarkdownConverter.ToHtml()`.
 
 The repository contains a read-only conformance monitor, `tests/NTokenizers.Tests.ToHtml.CommonMark.Compliance`, that tracks how far the converter is from full conformance. Failing tests there are expected until the corresponding feature is implemented; the suite must never be modified, only the converter.
 

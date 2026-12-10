@@ -261,11 +261,21 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "***unclosed bold italic";
         var (tokens, text) = Tokenize(markdown);
-        Assert.Equal(3, tokens.Count);
+        // An unmatched delimiter run consumes nothing, so the rest of the line goes through the
+        // normal inline pipeline and is emitted word by word, like any other prose (the main
+        // loop flushes the buffer at every space to keep the tokenizer streaming). The text is
+        // the input either way; what changed is that the failed attempt no longer swallows the
+        // remainder of the line into a single token - which is what kept the block boundary
+        // after it out of the stream.
+        Assert.Equal(5, tokens.Count);
         Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
-        Assert.Equal("***unclosed bold italic", tokens[1].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+        Assert.Equal("***unclosed ", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
+        Assert.Equal("bold ", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal("italic", tokens[3].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[4].TokenType);
         Assert.Equal(markdown, text);
     }
 
@@ -574,9 +584,13 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "---\n";
         var (tokens, text) = Tokenize(markdown);
-        Assert.Single(tokens);
+        // The thematic break's line characters are decoration; its line ending is block
+        // separation and is emitted as a Text("\n") token.
+        Assert.Equal(2, tokens.Count);
         Assert.Equal(MarkdownTokenType.HorizontalRule, tokens[0].TokenType);
         Assert.Equal("---", tokens[0].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value);
         Assert.Equal(markdown, text);
     }
 
@@ -585,9 +599,13 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "***\n";
         var (tokens, text) = Tokenize(markdown);
-        Assert.Single(tokens);
+        // The thematic break's line characters are decoration; its line ending is block
+        // separation and is emitted as a Text("\n") token.
+        Assert.Equal(2, tokens.Count);
         Assert.Equal(MarkdownTokenType.HorizontalRule, tokens[0].TokenType);
         Assert.Equal("***", tokens[0].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value);
         Assert.Equal(markdown, text);
     }
 
@@ -596,9 +614,13 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "---\r\n";
         var (tokens, text) = Tokenize(markdown);
-        Assert.Single(tokens);
+        // The thematic break's line ending is separation; CRLF normalizes to
+        // a single \n in the stream.
+        Assert.Equal(2, tokens.Count);
         Assert.Equal(MarkdownTokenType.HorizontalRule, tokens[0].TokenType);
         Assert.Equal("---", tokens[0].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value);
         Assert.Equal(markdown, text);
     }
 
@@ -607,9 +629,13 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "***\r\n";
         var (tokens, text) = Tokenize(markdown);
-        Assert.Single(tokens);
+        // The thematic break's line ending is separation; CRLF normalizes to
+        // a single \n in the stream.
+        Assert.Equal(2, tokens.Count);
         Assert.Equal(MarkdownTokenType.HorizontalRule, tokens[0].TokenType);
         Assert.Equal("***", tokens[0].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value);
         Assert.Equal(markdown, text);
     }
 
@@ -857,15 +883,21 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "::: warning\nCareful!\n:::";
         var (tokens, text) = Tokenize(markdown);
-        // The container token, then its content as a full markdown sub-document; the
-        // closing fence emits no token of its own.
-        Assert.Equal(4, tokens.Count);
+        // The container token, the opening fence's line ending (separation before the
+        // content starts), the content as a full markdown sub-document, and the content
+        // line's own ending (flushed when the container ends); the closing fence emits no
+        // token and has no ending at end of stream.
+        Assert.Equal(6, tokens.Count);
         Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
         Assert.Equal("warning", tokens[0].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[1].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
-        Assert.Equal("Careful!", tokens[2].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[3].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value); // the opening fence's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal("Careful!", tokens[3].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[4].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[5].TokenType);
+        Assert.Equal("\n", tokens[5].Value); // the content line's ending
         Assert.Equal(markdown, text);
     }
 
@@ -874,21 +906,32 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "::: outer\n::: inner\nx\n:::\ny\n:::";
         var (tokens, text) = Tokenize(markdown);
-        // Nesting: the inner container token and its content sit between the outer
-        // container's tokens; both closing fences emit nothing.
-        Assert.Equal(8, tokens.Count);
+        // Nesting: every line ending is separation - both opening fences',
+        // the content lines', the inner closing fence's (owned by the outer sub-document)
+        // and the outer closing fence's ending is absent (end of stream).
+        Assert.Equal(13, tokens.Count);
         Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
         Assert.Equal("outer", tokens[0].Value);
-        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[1].TokenType);
-        Assert.Equal("inner", tokens[1].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value); // the outer opening fence's ending
+        Assert.Equal(MarkdownTokenType.CustomContainer, tokens[2].TokenType);
+        Assert.Equal("inner", tokens[2].Value);
         Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
-        Assert.Equal("x", tokens[3].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[4].TokenType);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[5].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
-        Assert.Equal("y", tokens[6].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[7].TokenType);
+        Assert.Equal("\n", tokens[3].Value); // the inner opening fence's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[4].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[5].TokenType);
+        Assert.Equal("x", tokens[5].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[6].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[7].TokenType);
+        Assert.Equal("\n", tokens[7].Value); // x's ending (inner sub-document flush)
+        Assert.Equal(MarkdownTokenType.Text, tokens[8].TokenType);
+        Assert.Equal("\n", tokens[8].Value); // the inner closing fence's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[9].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[10].TokenType);
+        Assert.Equal("y", tokens[10].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[11].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[12].TokenType);
+        Assert.Equal("\n", tokens[12].Value); // y's ending (outer sub-document flush)
         Assert.Equal(markdown, text);
     }
 
@@ -897,14 +940,17 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "::: note\nhello";
         var (tokens, text) = Tokenize(markdown);
-        // An unclosed container runs to end of stream.
-        Assert.Equal(4, tokens.Count);
+        // An unclosed container runs to end of stream; the opening fence's ending is
+        // separation, the content line has no ending at end of stream.
+        Assert.Equal(5, tokens.Count);
         Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
         Assert.Equal("note", tokens[0].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[1].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
-        Assert.Equal("hello", tokens[2].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[3].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value); // the opening fence's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal("hello", tokens[3].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[4].TokenType);
         Assert.Equal(markdown, text);
     }
 
@@ -928,8 +974,10 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
         var markdown = "para\n::: note\ninside\n:::";
         var (tokens, text) = Tokenize(markdown);
         // The container is a block construct: the open paragraph is closed (its held soft
-        // break flushed after the PEnd) before the container token is emitted.
-        Assert.Equal(8, tokens.Count);
+        // break flushed after the PEnd) before the container token is emitted; the opening
+        // fence's ending is separation, and the content line's ending is flushed when the
+        // container ends at end of stream.
+        Assert.Equal(10, tokens.Count);
         Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
         Assert.Equal("para", tokens[1].Value);
@@ -938,10 +986,14 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
         Assert.Equal("\n", tokens[3].Value);
         Assert.Equal(MarkdownTokenType.CustomContainer, tokens[4].TokenType);
         Assert.Equal("note", tokens[4].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[5].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
-        Assert.Equal("inside", tokens[6].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[7].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[5].TokenType);
+        Assert.Equal("\n", tokens[5].Value); // the opening fence's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[6].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[7].TokenType);
+        Assert.Equal("inside", tokens[7].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[8].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[9].TokenType);
+        Assert.Equal("\n", tokens[9].Value); // the content line's ending
         Assert.Equal(markdown, text);
     }
 
@@ -951,25 +1003,35 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
         var markdown = "::: note\n# Title\none\ntwo\n:::\nafter";
         var (tokens, text) = Tokenize(markdown);
         // A complex container: a heading and a two-line paragraph inside, content after
-        // the container outside.
-        Assert.Equal(11, tokens.Count);
+        // the container outside. Every line ending is separation: the opening fence's, the
+        // heading's, the paragraph soft break, the paragraph's closing break (flushed when
+        // the container ends), and the closing fence's.
+        Assert.Equal(15, tokens.Count);
         Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
         Assert.Equal("note", tokens[0].Value);
-        Assert.Equal(MarkdownTokenType.Heading, tokens[1].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
-        Assert.Equal("Title", tokens[2].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[3].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value); // the opening fence's ending
+        Assert.Equal(MarkdownTokenType.Heading, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal("Title", tokens[3].Value);
         Assert.Equal(MarkdownTokenType.Text, tokens[4].TokenType);
-        Assert.Equal("one", tokens[4].Value);
-        Assert.Equal(MarkdownTokenType.Text, tokens[5].TokenType);
-        Assert.Equal("\n", tokens[5].Value); // soft line break
+        Assert.Equal("\n", tokens[4].Value); // the heading's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[5].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
-        Assert.Equal("two", tokens[6].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[7].TokenType);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[8].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[9].TokenType);
-        Assert.Equal("after", tokens[9].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[10].TokenType);
+        Assert.Equal("one", tokens[6].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[7].TokenType);
+        Assert.Equal("\n", tokens[7].Value); // soft line break
+        Assert.Equal(MarkdownTokenType.Text, tokens[8].TokenType);
+        Assert.Equal("two", tokens[8].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[9].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[10].TokenType);
+        Assert.Equal("\n", tokens[10].Value); // the paragraph's closing break
+        Assert.Equal(MarkdownTokenType.Text, tokens[11].TokenType);
+        Assert.Equal("\n", tokens[11].Value); // the closing fence's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[12].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[13].TokenType);
+        Assert.Equal("after", tokens[13].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[14].TokenType);
         Assert.Equal(markdown, text);
     }
 
@@ -978,18 +1040,24 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "::: note\r\nhello\r\n:::\r\nafter";
         var (tokens, text) = Tokenize(markdown);
-        // CRLF input: the token stream is the same as for LF, and the faithful text
-        // (the captured stream) is untouched.
-        Assert.Equal(7, tokens.Count);
+        // CRLF input: the token stream is the same as for LF - CRLF normalizes to a single
+        // \n - and the faithful text (the captured stream) is untouched.
+        Assert.Equal(10, tokens.Count);
         Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[1].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
-        Assert.Equal("hello", tokens[2].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[3].TokenType);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[4].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
+        Assert.Equal("\n", tokens[1].Value); // the opening fence's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[2].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal("hello", tokens[3].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[4].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[5].TokenType);
-        Assert.Equal("after", tokens[5].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[6].TokenType);
+        Assert.Equal("\n", tokens[5].Value); // the content line's ending
+        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
+        Assert.Equal("\n", tokens[6].Value); // the closing fence's ending
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[7].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[8].TokenType);
+        Assert.Equal("after", tokens[8].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[9].TokenType);
         Assert.Equal(markdown, text);
     }
 
@@ -1063,10 +1131,12 @@ More text.";
         var markdown = "- Item 1\n- Item 2\n- Item 3";
 
         var (tokens, text) = Tokenize(markdown);
-        // Each item's own closing line break is consumed, not emitted (a list item is a box
-        // that already closes on a fresh line): no Text("\n") separator between items.
-        // Stream: ListStart, [item, PStart, text, text, PEnd] x3, ListEnd = 17 tokens.
-        Assert.Equal(17, tokens.Count);
+        // Each item's closing line break is emitted by the item sub-document: a
+        // Text("\n") separator between items. The last item's line has no ending
+        // here, so the stream ends at ListEnd.
+        // Stream: ListStart, [item, PStart, text, text, PEnd] x3 with separators between,
+        // ListEnd = 19 tokens.
+        Assert.Equal(19, tokens.Count);
         Assert.Equal(MarkdownTokenType.ListStart, tokens[0].TokenType);
         Assert.Equal(MarkdownTokenType.UnorderedListItem, tokens[1].TokenType);
         Assert.Equal(string.Empty, tokens[1].Value); // List items have empty value
@@ -1076,22 +1146,26 @@ More text.";
         Assert.Equal(MarkdownTokenType.Text, tokens[4].TokenType);
         Assert.Equal("1", tokens[4].Value);
         Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[5].TokenType);
-        Assert.Equal(MarkdownTokenType.UnorderedListItem, tokens[6].TokenType);
-        Assert.Equal(string.Empty, tokens[6].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[7].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[8].TokenType);
-        Assert.Equal("Item ", tokens[8].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
+        Assert.Equal("\n", tokens[6].Value); // item 1's closing newline
+        Assert.Equal(MarkdownTokenType.UnorderedListItem, tokens[7].TokenType);
+        Assert.Equal(string.Empty, tokens[7].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[8].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[9].TokenType);
-        Assert.Equal("2", tokens[9].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[10].TokenType);
-        Assert.Equal(MarkdownTokenType.UnorderedListItem, tokens[11].TokenType);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[12].TokenType);
-        Assert.Equal(MarkdownTokenType.Text, tokens[13].TokenType);
-        Assert.Equal("Item ", tokens[13].Value);
-        Assert.Equal(MarkdownTokenType.Text, tokens[14].TokenType);
-        Assert.Equal("3", tokens[14].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[15].TokenType);
-        Assert.Equal(MarkdownTokenType.ListEnd, tokens[16].TokenType);
+        Assert.Equal("Item ", tokens[9].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[10].TokenType);
+        Assert.Equal("2", tokens[10].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[11].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[12].TokenType);
+        Assert.Equal("\n", tokens[12].Value); // item 2's closing newline
+        Assert.Equal(MarkdownTokenType.UnorderedListItem, tokens[13].TokenType);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[14].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[15].TokenType);
+        Assert.Equal("Item ", tokens[15].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[16].TokenType);
+        Assert.Equal("3", tokens[16].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[17].TokenType);
+        Assert.Equal(MarkdownTokenType.ListEnd, tokens[18].TokenType);
         Assert.Equal(markdown, text);
     }
 
@@ -1544,14 +1618,17 @@ Visit [Google](https://google.com) for more.";
         Assert.Equal("\n", tokens[3].Value); // the in-paragraph soft break
         Assert.Equal("second", tokens[4].Value);
         Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[5].TokenType);
-        // The blank line ends the definition. As with every box block (quote, list item,
-        // container) the sub-document consumes the terminating line break itself, so the
-        // next block starts without a separator token (the issue #84 separator contract is
-        // an open decision; this matches the current container behavior).
-        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[6].TokenType);
-        Assert.Equal("para", tokens[7].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[8].TokenType);
-        Assert.Equal(9, tokens.Count);
+        // The definition ends at the blank line: its sub-document flushes the definition's
+        // closing newline, and the blank line's own newline is emitted by the parent - a
+        // container boundary never eats a newline.
+        Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
+        Assert.Equal("\n", tokens[6].Value); // the definition's closing newline
+        Assert.Equal(MarkdownTokenType.Text, tokens[7].TokenType);
+        Assert.Equal("\n", tokens[7].Value); // the blank line
+        Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[8].TokenType);
+        Assert.Equal("para", tokens[9].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[10].TokenType);
+        Assert.Equal(11, tokens.Count);
         Assert.Equal(markdown, text);
     }
 

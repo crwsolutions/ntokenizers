@@ -13,7 +13,7 @@ The NTokenizers and ToHtml libraries intentionally deviate from the CommonMark s
 Design-level deviations (library-wide):
 
 - **Streaming with bounded lookahead.** Tokenizers process input character-by-character and must keep emitting tokens as a stream while input arrives. Lookahead (`PeekAhead`) is therefore limited to what the stream can buffer: in practice tokenizers look ahead 1-4 characters, at most ~20. This is not a fixed limit, but a tokenizer must never require unbounded future input to decide on a token.
-- **Whitespace is preserved.** CommonMark removes or normalizes some whitespace and newlines, but this library must keep whitespace in the token stream (almost always). Dropping whitespace breaks the layout, because the token stream is also used to generate console output.
+- **Whitespace is preserved, and every line ending appears in the token stream exactly once.** CommonMark removes or normalizes some whitespace and newlines, but this library keeps them. Dropping whitespace breaks the layout, because the token stream is also used to generate console output. The Markdown tokenizer follows the block-separator whitespace contract below.
 - **Paragraph tokens are not mandatory.** Emitting paragraph tokens is not a requirement of the tokenizer. For example, paragraph tokens are not emitted inside lists.
 
 ToHtml output deviations (each is annotated with a `// Deviation:` comment next to the assertion in `tests/NTokenizers.Tests.ToHtml`):
@@ -47,6 +47,20 @@ ToHtml output deviations (each is annotated with a `// Deviation:` comment next 
   - Footnotes are not a CommonMark feature (the spec has no footnote examples). The tokenizer recognizes the GFM/Pandoc-style extension: `[^id]` references and `[^id]: content` definitions. Nothing is buffered: a reference renders as an anchor immediately and is never resolved, so a dangling reference (no definition in the stream) still emits its anchor and simply does not navigate; a definition renders in place, as its token arrives (`<div class="footnote" id="fn-id">` led by an identifier line that mirrors the reference marker and links back to it), never held back for an end-of-stream section.
 - **Custom containers (extension)**
   - Custom containers (`::: name` fenced divs) are not a CommonMark feature. A `::: name` line opens a container block whose content is parsed as markdown (including nested containers) until the closing `:::` line (a line that is exactly `:::` after up to three columns of indentation); the ToHtml writer renders `<div class="tok-container tok-container-{name}">…</div>` with the name class lowercased (built-in callout palettes match any case). The closing fence emits no token; an unclosed container runs to end of stream; a stray bare `:::` is literal text.
+
+### Block-separator whitespace contract
+
+The Markdown tokenizer keeps the line structure of its input in the token stream, so a consumer that writes token values produces the right line layout with no block-specific code. The rules (design doc for issue #84):
+
+- **No parser consumes a line ending.** Block parsers stop before the line ending of the line they parse. The only consumer of a line ending is the main loop of the tokenizer instance that owns the line, which emits it as whitespace-only `Text` immediately after that line's tokens. The one exception is a line ending consumed as **section structure**: the table row grid.
+- **Decoration is consumable; a line ending never is.** Structural syntax on a line — quote markers, list markers, `#`, fences, pipes, indent offsets — may be consumed without tokens.
+- **Line ownership decides emission.** Every line belongs to the innermost container whose markers it carries, and that owner emits its line ending. Container transitions never eat, drop or redirect one.
+- **Sections keep their internal line endings; a block ends with content, not with a newline.** Paragraph soft breaks stay inside the paragraph region; fenced and indented code content lines keep their endings inside content tokens; the table row grid is structure and is dropped from the stream (`TableRow` tokens delimit rows). The line ending that ends a block's *last* line is separation, never section content.
+- **One consumer rule.** Whitespace-only `Text` between block tokens is block separation, so renderers need no per-block matrix.
+- **End of stream is not special.** A document's trailing newlines are emitted like any others; trimming them for layout is a renderer decision.
+- **CRLF normalizes to `\n`** in the stream.
+
+The ToHtml writers keep their own line-break policy: they render separation as a line break and add the breaks their tags need. Writing the stream's separation tokens through and deleting that synthesis was measured and rejected: it moved 125 of 614 `NTokenizers.Tests.ToHtml` goldens and dropped conformance from 212 to 191 of 652, because the stream carries no separator where the last line of a quote, container or list item has no line ending of its own. The writers' line breaks are layout policy, not compensation for a dropped newline.
 
 ### Unsupported CommonMark features
 
@@ -237,7 +251,7 @@ The repository has three distinct test projects with different purposes and rule
 
 - **`tests/NTokenizers.Tests`** — Core tokenization. Verifies the token stream each tokenizer produces (token types, values, metadata, order). Update these when tokenizer behavior changes.
 - **`tests/NTokenizers.Tests.ToHtml`** — Desired HTML output. Verifies `MarkdownConverter.ToHtml()` against the *intended* output. These tests define the expected behavior and are updated as that behavior changes (for example, when new tokens are introduced).
-- **`tests/NTokenizers.Tests.ToHtml.CommonMark.Compliance`** — CommonMark spec 0.31.2 compliance monitor. **Read-only: must never be modified.** It tracks how far the converter is from full CommonMark conformance; failing tests here are expected until the corresponding feature is implemented. As of this release, 188 of the 652 spec examples produce byte-identical output.
+- **`tests/NTokenizers.Tests.ToHtml.CommonMark.Compliance`** — CommonMark spec 0.31.2 compliance monitor. **Read-only: must never be modified.** It tracks how far the converter is from full CommonMark conformance; failing tests here are expected until the corresponding feature is implemented. As of this release, 213 of the 652 spec examples produce byte-identical output.
 
 ## Testing
 

@@ -70,7 +70,7 @@ public class AtxHeadingsTests
     {
         var input = "    # foo";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<pre><code># foo</code></pre>", html);
+        Assert.Equal("<pre><code># foo\n</code></pre>", html);
     }
 
     [Fact]

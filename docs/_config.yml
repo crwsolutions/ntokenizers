@@ -53,6 +53,8 @@ sidebar:
       url: "commonmark"
     - title: "Migrating v8 to v9"
       url: "migrating-v8-v9"
+    - title: "Migrating v9 to v10"
+      url: "migrating-v9-v10"
 
 # Breadcrumb
 breadcrumb_home_label : "Home"

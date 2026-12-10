@@ -756,7 +756,9 @@ public class EmphasisTests
     {
         var input = "**foo*";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p>**foo*</p>", html);
+        // An unmatched ** consumes nothing, so the second * is offered to the single-* branch and
+        // pairs with the closing *: the run is re-read from the next character, as CommonMark does.
+        Assert.Equal("<p>*<em>foo</em></p>", html);
     }
 
     [Fact]

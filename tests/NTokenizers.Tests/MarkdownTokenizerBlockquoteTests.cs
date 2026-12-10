@@ -98,16 +98,17 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "   > # Foo\n   > bar\n > baz";
         var (tokens, text, _) = Tokenize(markdown);
-        Assert.Equal(9, tokens.Count);
+        Assert.Equal(10, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Text, "   "); // trigger line's leading spaces
         AssertToken(tokens[1], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[2], MarkdownTokenType.Heading);
         AssertToken(tokens[3], MarkdownTokenType.Text, "Foo");
-        AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[5], MarkdownTokenType.Text, "bar");
-        AssertToken(tokens[6], MarkdownTokenType.Text, "\n"); // soft line break
-        AssertToken(tokens[7], MarkdownTokenType.Text, "baz");
-        AssertToken(tokens[8], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[4], MarkdownTokenType.Text, "\n"); // the heading line's ending
+        AssertToken(tokens[5], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[6], MarkdownTokenType.Text, "bar");
+        AssertToken(tokens[7], MarkdownTokenType.Text, "\n"); // soft line break
+        AssertToken(tokens[8], MarkdownTokenType.Text, "baz");
+        AssertToken(tokens[9], MarkdownTokenType.ParagraphBlockEnd);
         Assert.Equal(markdown, text);
     }
 
@@ -171,43 +172,47 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     }
 
     // Decision table, row 2 (blank line, no prefix): closes the quote. The blank line is
-    // consumed but not emitted (a quote renders as a box that already closes on a fresh
-    // line, so the terminating line must not appear inside the box); the next quoted line
-    // opens a new blockquote.
+    // left untouched and the outer tokenizer parses and emits it - a container boundary
+    // never eats a newline; the next quoted line opens a new blockquote.
 
     [Fact]
     public void TestBlankLineClosesQuoteAndNextLineReopens()
     {
         var markdown = "> foo\n\n> bar";
         var (tokens, text, _) = Tokenize(markdown);
-        Assert.Equal(8, tokens.Count);
+        Assert.Equal(10, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.ParagraphBlockStart);
         AssertToken(tokens[2], MarkdownTokenType.Text, "foo");
         AssertToken(tokens[3], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[4], MarkdownTokenType.Blockquote, string.Empty);
-        AssertToken(tokens[5], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[6], MarkdownTokenType.Text, "bar");
-        AssertToken(tokens[7], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[4], MarkdownTokenType.Text, "\n"); // the quoted line's ending
+        AssertToken(tokens[5], MarkdownTokenType.Text, "\n"); // the blank line
+        AssertToken(tokens[6], MarkdownTokenType.Blockquote, string.Empty);
+        AssertToken(tokens[7], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[8], MarkdownTokenType.Text, "bar");
+        AssertToken(tokens[9], MarkdownTokenType.ParagraphBlockEnd);
         Assert.Equal(markdown, text);
     }
 
-    // Decision table, row 2 (blank line, no prefix): closes the quote (the blank line is
-    // consumed but not emitted); the following plain line belongs to the outer scope.
+    // Decision table, row 2 (blank line, no prefix): closes the quote; the blank line is
+    // left untouched and the outer tokenizer parses and emits it. The
+    // following plain line belongs to the outer scope.
 
     [Fact]
     public void TestBlankLineClosesQuoteAndPlainLineIsTopLevel()
     {
         var markdown = "> foo\n\nbar";
         var (tokens, text, _) = Tokenize(markdown);
-        Assert.Equal(7, tokens.Count);
+        Assert.Equal(9, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.ParagraphBlockStart);
         AssertToken(tokens[2], MarkdownTokenType.Text, "foo");
         AssertToken(tokens[3], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[5], MarkdownTokenType.Text, "bar");
-        AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[4], MarkdownTokenType.Text, "\n"); // the quoted line's ending
+        AssertToken(tokens[5], MarkdownTokenType.Text, "\n"); // the blank line
+        AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[7], MarkdownTokenType.Text, "bar");
+        AssertToken(tokens[8], MarkdownTokenType.ParagraphBlockEnd);
         Assert.Equal(markdown, text);
     }
 
@@ -237,20 +242,21 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "> foo\n- bar";
         var (tokens, text, _) = Tokenize(markdown);
-        // The list marker line ends the quote. The quoted paragraph's closing newline is
-        // consumed, not emitted: a blockquote renders as a box that already closes on a
-        // fresh line, so the terminating line must not appear inside the box.
-        Assert.Equal(10, tokens.Count);
+        // The list marker line ends the quote. The quoted line's ending is the quote
+        // sub-document's last token, landing between the quote's content
+        // and the list.
+        Assert.Equal(11, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.ParagraphBlockStart);
         AssertToken(tokens[2], MarkdownTokenType.Text, "foo");
         AssertToken(tokens[3], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[4], MarkdownTokenType.ListStart);
-        AssertToken(tokens[5], MarkdownTokenType.UnorderedListItem);
-        AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[7], MarkdownTokenType.Text, "bar");
-        AssertToken(tokens[8], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[9], MarkdownTokenType.ListEnd);
+        AssertToken(tokens[4], MarkdownTokenType.Text, "\n"); // the quoted line's ending
+        AssertToken(tokens[5], MarkdownTokenType.ListStart);
+        AssertToken(tokens[6], MarkdownTokenType.UnorderedListItem);
+        AssertToken(tokens[7], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[8], MarkdownTokenType.Text, "bar");
+        AssertToken(tokens[9], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[10], MarkdownTokenType.ListEnd);
         Assert.Equal(markdown, text);
     }
 
@@ -261,16 +267,17 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "> foo\n# bar";
         var (tokens, text, _) = Tokenize(markdown);
-        // The heading line ends the quote. The quoted paragraph's closing newline is
-        // consumed, not emitted: a blockquote renders as a box that already closes on a
-        // fresh line, so the terminating line must not appear inside the box.
-        Assert.Equal(6, tokens.Count);
+        // The heading line ends the quote. The quoted line's ending is the quote
+        // sub-document's last token; the heading's own line has no ending
+        // at end of stream.
+        Assert.Equal(7, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.ParagraphBlockStart);
         AssertToken(tokens[2], MarkdownTokenType.Text, "foo");
         AssertToken(tokens[3], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[4], MarkdownTokenType.Heading);
-        AssertToken(tokens[5], MarkdownTokenType.Text, "bar");
+        AssertToken(tokens[4], MarkdownTokenType.Text, "\n"); // the quoted line's ending
+        AssertToken(tokens[5], MarkdownTokenType.Heading);
+        AssertToken(tokens[6], MarkdownTokenType.Text, "bar");
         Assert.Equal(markdown, text);
     }
 
@@ -281,15 +288,17 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "> foo\n```";
         var (tokens, text, _) = Tokenize(markdown);
-        // The code fence line ends the quote. The quoted paragraph's closing newline is
-        // consumed, not emitted: a blockquote renders as a box that already closes on a
-        // fresh line, so the terminating line must not appear inside the box.
-        Assert.Equal(5, tokens.Count);
+        // The code fence line ends the quote. The quoted line's ending is the quote
+        // sub-document's last token; the fence's own lines carry no
+        // separators here (its ending is section-internal, its line has no ending at end
+        // of stream).
+        Assert.Equal(6, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.ParagraphBlockStart);
         AssertToken(tokens[2], MarkdownTokenType.Text, "foo");
         AssertToken(tokens[3], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[4], MarkdownTokenType.CodeBlock);
+        AssertToken(tokens[4], MarkdownTokenType.Text, "\n"); // the quoted line's ending
+        AssertToken(tokens[5], MarkdownTokenType.CodeBlock);
         Assert.Equal(markdown, text);
     }
 
@@ -300,15 +309,16 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "> foo\n---";
         var (tokens, text, _) = Tokenize(markdown);
-        // The thematic break line ends the quote. The quoted paragraph's closing newline is
-        // consumed, not emitted: a blockquote renders as a box that already closes on a
-        // fresh line, so the terminating line must not appear inside the box.
-        Assert.Equal(5, tokens.Count);
+        // The thematic break line ends the quote. The quoted line's ending is the quote
+        // sub-document's last token; the break's own line has no ending
+        // at end of stream.
+        Assert.Equal(6, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.ParagraphBlockStart);
         AssertToken(tokens[2], MarkdownTokenType.Text, "foo");
         AssertToken(tokens[3], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[4], MarkdownTokenType.HorizontalRule, "---");
+        AssertToken(tokens[4], MarkdownTokenType.Text, "\n"); // the quoted line's ending
+        AssertToken(tokens[5], MarkdownTokenType.HorizontalRule, "---");
         Assert.Equal(markdown, text);
     }
 
@@ -403,14 +413,16 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "> > # Hoi\n\nHallo";
         var (tokens, text, _) = Tokenize(markdown);
-        Assert.Equal(7, tokens.Count);
+        Assert.Equal(9, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[2], MarkdownTokenType.Heading);
         AssertToken(tokens[3], MarkdownTokenType.Text, "Hoi");
-        AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[5], MarkdownTokenType.Text, "Hallo");
-        AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[4], MarkdownTokenType.Text, "\n"); // the heading line's ending
+        AssertToken(tokens[5], MarkdownTokenType.Text, "\n"); // the blank line
+        AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[7], MarkdownTokenType.Text, "Hallo");
+        AssertToken(tokens[8], MarkdownTokenType.ParagraphBlockEnd);
         Assert.Equal(markdown, text);
     }
 
@@ -422,15 +434,17 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "> > foo\n\nHallo";
         var (tokens, text, _) = Tokenize(markdown);
-        Assert.Equal(8, tokens.Count);
+        Assert.Equal(10, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[2], MarkdownTokenType.ParagraphBlockStart);
         AssertToken(tokens[3], MarkdownTokenType.Text, "foo");
         AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[5], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[6], MarkdownTokenType.Text, "Hallo");
-        AssertToken(tokens[7], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[5], MarkdownTokenType.Text, "\n"); // the quoted line's ending
+        AssertToken(tokens[6], MarkdownTokenType.Text, "\n"); // the blank line
+        AssertToken(tokens[7], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[8], MarkdownTokenType.Text, "Hallo");
+        AssertToken(tokens[9], MarkdownTokenType.ParagraphBlockEnd);
         Assert.Equal(markdown, text);
     }
 
@@ -443,7 +457,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         var markdown = "> > - x\n\nHallo";
         var (tokens, text, _) = Tokenize(markdown);
         // The quoted item is a full sub-document, so its content is paragraph-wrapped.
-        Assert.Equal(11, tokens.Count);
+        Assert.Equal(13, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[2], MarkdownTokenType.ListStart);
@@ -451,10 +465,12 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockStart);
         AssertToken(tokens[5], MarkdownTokenType.Text, "x");
         AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockEnd);
-        AssertToken(tokens[7], MarkdownTokenType.ListEnd);
-        AssertToken(tokens[8], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[9], MarkdownTokenType.Text, "Hallo");
-        AssertToken(tokens[10], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[7], MarkdownTokenType.Text, "\n"); // the item's closing newline
+        AssertToken(tokens[8], MarkdownTokenType.ListEnd);
+        AssertToken(tokens[9], MarkdownTokenType.Text, "\n"); // the blank line
+        AssertToken(tokens[10], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[11], MarkdownTokenType.Text, "Hallo");
+        AssertToken(tokens[12], MarkdownTokenType.ParagraphBlockEnd);
         Assert.Equal(markdown, text);
     }
 
@@ -498,15 +514,16 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     {
         var markdown = "> # Foo\n> bar\n> baz";
         var (tokens, text, _) = Tokenize(markdown);
-        Assert.Equal(8, tokens.Count);
+        Assert.Equal(9, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
         AssertToken(tokens[1], MarkdownTokenType.Heading);
         AssertToken(tokens[2], MarkdownTokenType.Text, "Foo");
-        AssertToken(tokens[3], MarkdownTokenType.ParagraphBlockStart);
-        AssertToken(tokens[4], MarkdownTokenType.Text, "bar");
-        AssertToken(tokens[5], MarkdownTokenType.Text, "\n");
-        AssertToken(tokens[6], MarkdownTokenType.Text, "baz");
-        AssertToken(tokens[7], MarkdownTokenType.ParagraphBlockEnd);
+        AssertToken(tokens[3], MarkdownTokenType.Text, "\n"); // the heading line's ending
+        AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockStart);
+        AssertToken(tokens[5], MarkdownTokenType.Text, "bar");
+        AssertToken(tokens[6], MarkdownTokenType.Text, "\n"); // soft line break
+        AssertToken(tokens[7], MarkdownTokenType.Text, "baz");
+        AssertToken(tokens[8], MarkdownTokenType.ParagraphBlockEnd);
         Assert.Equal(markdown, text);
     }
 
@@ -545,11 +562,13 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
             MarkdownTokenType.Text,
             MarkdownTokenType.Text,
             MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
             MarkdownTokenType.OrderedListItem,
             MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
             MarkdownTokenType.Text,
             MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
             MarkdownTokenType.ListStart,
             MarkdownTokenType.UnorderedListItem,
             MarkdownTokenType.ParagraphBlockStart,
@@ -562,10 +581,10 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Blockquote);
         Assert.Equal("First ", tokens[4].Value);
         Assert.Equal("item", tokens[5].Value);
-        Assert.Equal("Second ", tokens[9].Value);
-        Assert.Equal("item", tokens[10].Value);
-        Assert.Equal("Nested ", tokens[15].Value);
-        Assert.Equal("bullet", tokens[16].Value);
+        Assert.Equal("Second ", tokens[10].Value);
+        Assert.Equal("item", tokens[11].Value);
+        Assert.Equal("Nested ", tokens[17].Value);
+        Assert.Equal("bullet", tokens[18].Value);
         Assert.Equal(markdown, text);
     }
 
@@ -597,22 +616,26 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
             MarkdownTokenType.Text,
             MarkdownTokenType.Text,
             MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
             MarkdownTokenType.OrderedListItem,
             MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
             MarkdownTokenType.Text,
             MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
             MarkdownTokenType.ListStart,
             MarkdownTokenType.UnorderedListItem,
             MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
             MarkdownTokenType.Text,
             MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
             MarkdownTokenType.UnorderedListItem,
             MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
             MarkdownTokenType.Text,
             MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
             MarkdownTokenType.ListEnd,
             MarkdownTokenType.OrderedListItem,
             MarkdownTokenType.ParagraphBlockStart,
@@ -666,6 +689,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
             MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
             MarkdownTokenType.ParagraphBlockEnd,
+            MarkdownTokenType.Text,
             MarkdownTokenType.OrderedListItem,
             MarkdownTokenType.ParagraphBlockStart,
             MarkdownTokenType.Text,
@@ -701,17 +725,16 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     // carries the prefix, so it belongs to the quote's sub-document), and its CodeBlock
     // token follows the Blockquote token in the flattened stream. The CSS sub-tokens are
     // streamed through the CodeBlock's CssCodeBlockMetadata handler; the '>' markers on the
-    // fence content lines are stripped by the FilteredBlockquoteReader. The blank line
-    // between the fence and the trailing paragraph is consumed but not emitted (a quote
-    // renders as a box that already closes on a fresh line); the trailing "A" opens and
-    // closes a paragraph.
+    // fence content lines are stripped by the FilteredBlockquoteReader. The closing fence's
+    // line ending and the blank line that follow it are block separation and both are
+    // emitted; the trailing "A" opens and closes a paragraph.
     [Fact]
     public void TestCodeFenceInQuoteFollowedByParagraph()
     {
         var markdown = "> ```css\n> /* B */\n> ```\n\nA";
         var cssTokens = new List<CssToken>();
         var (tokens, text, _) = Tokenize(markdown, cssTokens);
-        Assert.Equal(5, tokens.Count);
+        Assert.Equal(7, tokens.Count);
 
         // [0] The blockquote token: it opens on the trigger line and holds the CSS code
         // fence as its sub-document content (the fence's tokens arrive while the blockquote
@@ -726,19 +749,18 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         var cssMeta = Assert.IsType<CssCodeBlockMetadata>(tokens[1].Metadata);
         Assert.Equal("css", cssMeta.Language);
 
-        // [2] The blank line between the closing fence and the trailing paragraph: the
-        // decision table row 2 consumes it to advance the stream but does not emit it
-        // (a quote renders as a box that already closes on a fresh line, so the
-        // terminating line must not appear inside the box).
+        // [2] The closing fence's line ending and [3] the blank line that separates the
+        // fence from the trailing paragraph: both are block separation and both are emitted
+        // The fence's own opening-fence and last-content-line endings are section-internal.
 
-        // [3] The trailing paragraph starts.
-        AssertToken(tokens[2], MarkdownTokenType.ParagraphBlockStart, string.Empty);
+        // [4] The trailing paragraph starts.
+        AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockStart, string.Empty);
 
-        // [4] The paragraph content.
-        AssertToken(tokens[3], MarkdownTokenType.Text, "A");
+        // [5] The paragraph content.
+        AssertToken(tokens[5], MarkdownTokenType.Text, "A");
 
-        // [5] The paragraph ends at end of stream.
-        AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockEnd, string.Empty);
+        // [6] The paragraph ends at end of stream.
+        AssertToken(tokens[6], MarkdownTokenType.ParagraphBlockEnd, string.Empty);
 
         // The CSS inline tokens: the fence content is "/* B */" (the '>' markers are
         // stripped by the FilteredBlockquoteReader). The CSS tokenizer emits a single

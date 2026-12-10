@@ -35,9 +35,8 @@ public class BlockQuotesTests
     {
         var input = "    > # Foo\n    > bar\n    > baz";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        // Deviation: four leading columns make this a top-level indented code block (unchanged
-        // behavior); the block ends at end of stream, so there is no trailing newline.
-        Assert.Equal("<pre><code>&gt; # Foo\n&gt; bar\n&gt; baz</code></pre>", html);
+        // Deviation: four leading columns make this a top-level indented code block (unchanged behavior).
+        Assert.Equal("<pre><code>&gt; # Foo\n&gt; bar\n&gt; baz\n</code></pre>", html);
     }
 
     [Fact]
@@ -83,7 +82,7 @@ public class BlockQuotesTests
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
         // Deviation: one indented code block inside the quote holds both lines (the
         // code content tokenizer reads the raw stream and knows no quote prefix).
-        Assert.Equal("<blockquote>\n<pre><code>foo\nbar</code></pre>\n</blockquote>", html);
+        Assert.Equal("<blockquote>\n<pre><code>foo\nbar\n</code></pre>\n</blockquote>", html);
     }
 
     [Fact]
@@ -250,12 +249,14 @@ public class BlockQuotesTests
     {
         var input = ">     code\n\n>    not code";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        // Deviation: after the indented code block and a blank line, the following line
-        // opens a nested quote (its indentation beyond the prefix is preserved).
+        // Matches the CommonMark structure: a blank line carries no quote marker, so it ends
+        // the quote and the following marked line opens a sibling quote: the tokenizer
+        // that owns a line emits its ending, and a container boundary never eats one.
+        // Deviation: the second quote's indentation beyond the prefix is preserved.
         Assert.Equal(
             "<blockquote>\n<pre><code>code\n</code></pre>\n" +
-            "<blockquote>\n<p>   not code</p>\n</blockquote>\n" +
-            "</blockquote>",
+            "</blockquote>\n" +
+            "<blockquote>\n<p>   not code</p>\n</blockquote>",
             html);
     }
 
