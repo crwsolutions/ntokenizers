@@ -122,8 +122,7 @@ public class EntityReferencesTests
         var input = "    f&ouml;f&ouml;";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
         // Deviation: entities in indented code are not decoded ('&' is escaped).
-        // Faithful to the input: the final code line has no line ending, so none is added.
-        Assert.Equal("<pre><code>f&amp;ouml;f&amp;ouml;</code></pre>", html);
+        Assert.Equal("<pre><code>f&amp;ouml;f&amp;ouml;\n</code></pre>", html);
     }
 
     [Fact]

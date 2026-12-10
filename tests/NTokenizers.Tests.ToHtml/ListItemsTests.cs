@@ -102,7 +102,7 @@ public class ListItemsTests
     {
         var input = "- Foo\n\n      bar\n\n\n      baz";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ul>\n<li>\n<p>Foo</p>\n<pre><code>bar\n\n\nbaz</code></pre>\n</li>\n</ul>", html);
+        Assert.Equal("<ul>\n<li>\n<p>Foo</p>\n<pre><code>bar\n\n\nbaz\n</code></pre>\n</li>\n</ul>", html);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class ListItemsTests
     {
         var input = "- foo\n\n      bar";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ul>\n<li>\n<p>foo</p>\n<pre><code>bar</code></pre>\n</li>\n</ul>", html);
+        Assert.Equal("<ul>\n<li>\n<p>foo</p>\n<pre><code>bar\n</code></pre>\n</li>\n</ul>", html);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class ListItemsTests
     {
         var input = "  10.  foo\n\n           bar";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ol>\n<li value=\"10\">\n<p> foo</p>\n<pre><code> bar</code></pre>\n</li>\n</ol>", html);
+        Assert.Equal("<ol>\n<li value=\"10\">\n<p> foo</p>\n<pre><code> bar\n</code></pre>\n</li>\n</ol>", html);
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class ListItemsTests
     {
         var input = "    indented code\n\nparagraph\n\n    more code";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<pre><code>indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code</code></pre>", html);
+        Assert.Equal("<pre><code>indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code\n</code></pre>", html);
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public class ListItemsTests
     {
         var input = "1.     indented code\n\n   paragraph\n\n       more code";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ol>\n<li>\n<pre><code>indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code</code></pre>\n</li>\n</ol>", html);
+        Assert.Equal("<ol>\n<li>\n<pre><code>indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code\n</code></pre>\n</li>\n</ol>", html);
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class ListItemsTests
     {
         var input = "1.      indented code\n\n   paragraph\n\n       more code";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ol>\n<li>\n<pre><code> indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code</code></pre>\n</li>\n</ol>", html);
+        Assert.Equal("<ol>\n<li>\n<pre><code> indented code\n</code></pre>\n<p>paragraph</p>\n<pre><code>more code\n</code></pre>\n</li>\n</ol>", html);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class ListItemsTests
     {
         var input = "-\n  foo\n-\n  ```\n  bar\n  ```\n-\n      baz";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ul>\n<li>\n<p>foo</p>\n</li>\n<li>\n<div class=\"code-block-container\">\n<div class=\"code-block-header\">\n<span class=\"code-block-language\"></span>\n<button class=\"code-block-copy\" onclick=\"copyCode(this)\" title=\"Copy to clipboard\">Copy</button>\n</div>\n<pre><code class=\"language-\"><span class=\"tok-generic\">bar</span></code></pre>\n</div>\n</li>\n<li>\n<pre><code>baz</code></pre>\n</li>\n</ul>", html);
+        Assert.Equal("<ul>\n<li>\n<p>foo</p>\n</li>\n<li>\n<div class=\"code-block-container\">\n<div class=\"code-block-header\">\n<span class=\"code-block-language\"></span>\n<button class=\"code-block-copy\" onclick=\"copyCode(this)\" title=\"Copy to clipboard\">Copy</button>\n</div>\n<pre><code class=\"language-\"><span class=\"tok-generic\">bar</span></code></pre>\n</div>\n</li>\n<li>\n<pre><code>baz\n</code></pre>\n</li>\n</ul>", html);
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public class ListItemsTests
     {
         var input = "    1.  A paragraph\n        with two lines.\n\n            indented code\n\n        > A block quote.";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<pre><code>1.  A paragraph\n    with two lines.\n\n        indented code\n\n    &gt; A block quote.</code></pre>", html);
+        Assert.Equal("<pre><code>1.  A paragraph\n    with two lines.\n\n        indented code\n\n    &gt; A block quote.\n</code></pre>", html);
     }
 
     [Fact]

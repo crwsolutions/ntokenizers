@@ -364,16 +364,19 @@ public class MarkdownTokenizerCodeBlocksTests : MarkdownTokenizerTestBase
         // quote, the same as a backtick fence.
         var markdown = "> foo\n~~~";
         var (tokens, text) = Tokenize(markdown);
-        // The code fence line ends the quote. The quoted paragraph's closing newline is
-        // consumed, not emitted: a blockquote renders as a box that already closes on a
-        // fresh line, so the terminating line must not appear inside the box.
-        Assert.Equal(5, tokens.Count);
+        // The code fence line ends the quote. The quoted line's ending is the quote
+        // sub-document's last token (contract R2/R4), landing between the quote content
+        // and the fence; the fence's own lines have no separators here (its ending is
+        // section-internal, and its line has no ending at end of stream).
+        Assert.Equal(6, tokens.Count);
         Assert.Equal(MarkdownTokenType.Blockquote, tokens[0].TokenType);
         Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[1].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
         Assert.Equal("foo", tokens[2].Value);
         Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[3].TokenType);
-        Assert.Equal(MarkdownTokenType.CodeBlock, tokens[4].TokenType);
+        Assert.Equal(MarkdownTokenType.Text, tokens[4].TokenType);
+        Assert.Equal("\n", tokens[4].Value); // the quoted line's ending
+        Assert.Equal(MarkdownTokenType.CodeBlock, tokens[5].TokenType);
         Assert.Equal(markdown, text);
     }
 

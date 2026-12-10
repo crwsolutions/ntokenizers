@@ -345,7 +345,7 @@ public class HtmlBlocksTests
         var input = "  <!-- foo -->\n\n    <!-- foo -->";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
         // Deviation: inline raw-HTML pass-through (no block HTML); the indented second line is code.
-        Assert.Equal("<p>  <!-- foo --></p>\n<pre><code>&lt;!-- foo --&gt;</code></pre>", html);
+        Assert.Equal("<p>  <!-- foo --></p>\n<pre><code>&lt;!-- foo --&gt;\n</code></pre>", html);
     }
 
     [Fact]
@@ -354,7 +354,7 @@ public class HtmlBlocksTests
         var input = "  <div>\n\n    <div>";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
         // Deviation: inline raw-HTML pass-through (no block HTML); the indented second line is code.
-        Assert.Equal("<p>  <div></p>\n<pre><code>&lt;div&gt;</code></pre>", html);
+        Assert.Equal("<p>  <div></p>\n<pre><code>&lt;div&gt;\n</code></pre>", html);
     }
 
     [Fact]

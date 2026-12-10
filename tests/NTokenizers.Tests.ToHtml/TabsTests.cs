@@ -14,7 +14,7 @@ public class TabsTests
     {
         var input = "\tfoo\tbaz\t\tbim";
         var html = MarkdownConverter.ToHtml(input);
-        Assert.Equal("<pre><code>foo\tbaz\t\tbim</code></pre>", html);
+        Assert.Equal("<pre><code>foo\tbaz\t\tbim\n</code></pre>", html);
     }
 
     [Fact]
@@ -22,7 +22,7 @@ public class TabsTests
     {
         var input = "  \tfoo\tbaz\t\tbim";
         var html = MarkdownConverter.ToHtml(input);
-        Assert.Equal("<pre><code>foo\tbaz\t\tbim</code></pre>", html);
+        Assert.Equal("<pre><code>foo\tbaz\t\tbim\n</code></pre>", html);
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public class TabsTests
     {
         var input = "    a\ta\n    ὐ\ta";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<pre><code>a\ta\nὐ\ta</code></pre>", html);
+        Assert.Equal("<pre><code>a\ta\nὐ\ta\n</code></pre>", html);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class TabsTests
     {
         var input = "- foo\n\n\t\tbar";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ul>\n<li>\n<p>foo</p>\n<pre><code>  bar</code></pre>\n</li>\n</ul>", html);
+        Assert.Equal("<ul>\n<li>\n<p>foo</p>\n<pre><code>  bar\n</code></pre>\n</li>\n</ul>", html);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class TabsTests
     {
         var input = ">\t\tfoo";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<blockquote>\n<pre><code>\tfoo</code></pre>\n</blockquote>", html);
+        Assert.Equal("<blockquote>\n<pre><code>\tfoo\n</code></pre>\n</blockquote>", html);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class TabsTests
     {
         var input = "-\t\tfoo";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<ul>\n<li>\n<pre><code>  foo</code></pre>\n</li>\n</ul>", html);
+        Assert.Equal("<ul>\n<li>\n<pre><code>  foo\n</code></pre>\n</li>\n</ul>", html);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class TabsTests
     {
         var input = "    foo\n\tbar";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<pre><code>foo\nbar</code></pre>", html);
+        Assert.Equal("<pre><code>foo\nbar\n</code></pre>", html);
     }
 
     [Fact]

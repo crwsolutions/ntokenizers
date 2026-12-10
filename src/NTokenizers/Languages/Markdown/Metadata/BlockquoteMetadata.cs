@@ -17,5 +17,5 @@ public sealed class BlockquoteMetadata(int Depth, TextReader reader, StringBuild
     : InlineMetadata<MarkdownToken>(reader, capture, lookahead)
 {
     internal override Task RunInlinesAsync(Func<MarkdownToken, Task> onToken, CancellationToken ct) =>
-        new MarkdownTokenizer(Depth, dropClosingNewline: true).ParseAsync(Reader, Capture, Lookahead, ct, onToken);
+        new MarkdownTokenizer(Depth).ParseAsync(Reader, Capture, Lookahead, ct, onToken);
 }

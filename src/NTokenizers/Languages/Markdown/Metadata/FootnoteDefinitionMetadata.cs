@@ -26,5 +26,5 @@ public sealed class FootnoteDefinitionMetadata(string id, TextReader reader, Str
     public string Id { get; } = id;
 
     internal override Task RunInlinesAsync(Func<MarkdownToken, Task> onToken, CancellationToken ct) =>
-        new MarkdownTokenizer(0, dropClosingNewline: true).ParseAsync(Reader, Capture, Lookahead, ct, onToken);
+        new MarkdownTokenizer(0).ParseAsync(Reader, Capture, Lookahead, ct, onToken);
 }

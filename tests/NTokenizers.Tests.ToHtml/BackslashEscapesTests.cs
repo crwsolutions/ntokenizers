@@ -64,7 +64,7 @@ public class BackslashEscapesTests
     {
         var input = "    \\[\\]";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<pre><code>\\[\\]</code></pre>", html);
+        Assert.Equal("<pre><code>\\[\\]\n</code></pre>", html);
     }
 
     [Fact]

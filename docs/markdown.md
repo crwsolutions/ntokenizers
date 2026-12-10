@@ -15,6 +15,7 @@ The Markdown Tokenizer is part of the NTokenizers library and provides a stream-
 
 <blockquote class="warning">
  <b>Warning</b><br/><br/>
+ <b>Since 10.0.0 every line ending appears in the token stream exactly once</b> as whitespace-only <code>Text</code>, right after the tokens of the line it ends. A renderer that synthesised a line break per block must drop that synthesis, or it doubles every break. See the <a href="/ntokenizers/migrating-v9-v10">v9 → v10 migration guide</a>.<br/><br/>
  The <code>MarkdownTokenizer</code> makes heavy use of inline tokenizers for features like code fences, links, tables, emojis, footnotes, and more.<br/><br/>
  To get the full functionality, you need to handle each token’s <code>Metadata</code> and process any inline tokens it contains. If you skip handling these metadata types, <b>some characters may be eaten or disappear</b>, because the inline tokenizers strip or transform markdown symbols during parsing.
 </blockquote>

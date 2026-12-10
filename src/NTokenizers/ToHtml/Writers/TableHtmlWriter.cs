@@ -31,7 +31,8 @@ internal sealed class TableHtmlWriter : IAdditionalCssWriter
         await writer.WriteAsync("<table>\n");
         await metadata.ParseInlinesAsync(async token => await HandleTableTokenAsync(token, metadata, writer, ct));
         await Close(metadata, writer, ct);
-        await writer.WriteLineAsync("</table>");
+        // Every other writer emits the plain "\n": the output must not depend on the platform.
+        await writer.WriteAsync("</table>\n");
     }
 
     private async Task HandleTableTokenAsync(MarkdownToken token, TableMetadata metadata, TextWriter writer, CancellationToken ct = default)

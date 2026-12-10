@@ -77,46 +77,62 @@ internal class TableMarkdownTokenizer : BaseMarkdownTokenizer
                 }
             }
 
-            if (Peek() == '\r')
-            {
-                Read();
-            }
-            if (Peek() == '\n')
-            {
-                Read();
-            }
-
-        } while (QuotedTableLineFollows() && !ct.IsCancellationRequested); //Next line of the table
+        } while (TryContinueTable() && !ct.IsCancellationRequested); //Next line of the table
 
         await EmitTextAsync();
     }
 
     /// <summary>
-    /// Reports whether the next source line continues the table and, when it does,
-    /// consumes its blockquote marker chain. Inside a quote every continuation line
-    /// starts with this level's marker chain (per marker: up to three columns of spaces
-    /// or tabs, <c>&gt;</c>, an optional single space — the same grammar the tokenizer's
-    /// decision table walks). The chain is quote decoration: it is consumed as such, so
-    /// the row processing sees the line's content and every quoted row lands in this one
-    /// table. The chain is found with a peek-only scan (the scanned characters stay in
-    /// the shared lookahead buffer, so nothing is lost when the line does not continue
-    /// the table) and is consumed only when the line carries the full chain and its
-    /// content starts with <c>|</c>. Outside a quote the check is the plain <c>|</c> test.
+    /// Consumes this row's line ending and reports whether the table continues on the next
+    /// line. The line ending <em>between</em> two rows is table structure - the row grid owns
+    /// it and it stays out of the stream (contract R5/D2b). The table's <em>last</em> line
+    /// ending is block separation: when no row follows, it is left untouched in the stream
+    /// for the tokenizer that owns the line, which emits it (contract R2).
+    ///
+    /// Inside a quote every continuation line starts with this level's marker chain (per
+    /// marker: up to three columns of spaces or tabs, <c>&gt;</c>, an optional single space -
+    /// the same grammar the tokenizer's decision table walks). The chain is quote decoration:
+    /// it is consumed as such, so the row processing sees the line's content and every quoted
+    /// row lands in this one table. The chain is found with a peek-only scan (the scanned
+    /// characters stay in the shared lookahead buffer, so nothing is lost when the line does
+    /// not continue the table) and is consumed only when the line carries the full chain and
+    /// its content starts with <c>|</c>. Outside a quote the check is the plain <c>|</c> test.
     /// </summary>
-    private bool QuotedTableLineFollows()
+    private bool TryContinueTable()
     {
-        if (_blockquoteDepth == 0)
+        // The next line starts past this row's line ending.
+        int lineStart = Peek() == '\r' ? 1 : 0;
+        if (PeekAhead(lineStart) == '\n')
         {
-            return Peek() == '|';
+            lineStart++;
         }
 
-        int chain = ScanQuoteChainLength();
-        if (chain == 0 || PeekAhead(chain) != '|')
+        int chainEnd = lineStart;
+        if (_blockquoteDepth > 0)
+        {
+            chainEnd = ScanQuoteChainEnd(lineStart);
+            if (chainEnd == lineStart)
+            {
+                return false;
+            }
+        }
+
+        if (PeekAhead(chainEnd) != '|')
         {
             return false;
         }
 
-        for (int i = 0; i < chain; i++)
+        // Another row follows: the line ending is row structure, so consume it - and the
+        // continuation line's quote chain - and let the loop process that row.
+        if (Peek() == '\r')
+        {
+            Read();
+        }
+        if (Peek() == '\n')
+        {
+            Read();
+        }
+        for (int i = 0; i < chainEnd - lineStart; i++)
         {
             Read();
         }
@@ -125,13 +141,13 @@ internal class TableMarkdownTokenizer : BaseMarkdownTokenizer
     }
 
     /// <summary>
-    /// Scans this level's blockquote marker chain at the current position without
-    /// consuming it and returns its length in characters; 0 when the line does not
-    /// carry the full chain (a partial chain belongs to the line itself).
+    /// Scans this level's blockquote marker chain starting at <paramref name="start"/> without
+    /// consuming it and returns the position just past the chain, or <paramref name="start"/>
+    /// itself when the line does not carry the full chain (a partial chain belongs to the line).
     /// </summary>
-    private int ScanQuoteChainLength()
+    private int ScanQuoteChainEnd(int start)
     {
-        int pos = 0;
+        int pos = start;
         for (int marker = 0; marker < _blockquoteDepth; marker++)
         {
             int column = 0;
@@ -143,7 +159,7 @@ internal class TableMarkdownTokenizer : BaseMarkdownTokenizer
 
             if (column >= 4 || PeekAhead(pos) != '>')
             {
-                return 0;
+                return start;
             }
 
             pos++; // the '>'

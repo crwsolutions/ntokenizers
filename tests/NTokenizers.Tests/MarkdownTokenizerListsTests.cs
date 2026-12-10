@@ -136,9 +136,9 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
         var markdown = "- top\n  - nested\n   - deeper";
         var (tokens, text) = Tokenize(markdown);
         Assert.Equal(markdown, text);
-        // A nested list interrupts the item's paragraph the same way a sibling item does: the
-        // newline the nested marker sits on is consumed, not emitted as a Text("\n") separator.
-        Assert.Equal(17, tokens.Count);
+        // A nested list interrupts the item's paragraph the same way a sibling item does:
+        // the soft break is kept as a Text("\n") separator (contract R2/R4).
+        Assert.Equal(19, tokens.Count);
         Assert.Equal(MarkdownTokenType.ListStart, tokens[0].TokenType);
         Assert.Equal(MarkdownTokenType.ListEnd, tokens[^1].TokenType);
 
@@ -175,9 +175,9 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
     {
         var markdown = "1. a\n2. b";
         var (tokens, text) = Tokenize(markdown);
-        // Each item's own closing line break is consumed, not emitted (a list item is a box
-        // that already closes on a fresh line), so the stream is marker + paragraph only.
-        Assert.Equal(10, tokens.Count);
+        // The first item's closing line break is emitted as a Text("\n") separator between
+        // the items (contract R2); the last item's line has no ending at end of stream.
+        Assert.Equal(11, tokens.Count);
         Assert.Equal(MarkdownTokenType.ListStart, tokens[0].TokenType);
         Assert.True(Assert.IsType<ListMetadata>(tokens[0].Metadata).IsOrdered);
 
@@ -243,11 +243,10 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
 
         var whitespace = tokens.Where(t => t.TokenType == MarkdownTokenType.Text && t.Value == "\n").ToList();
         // Item 1's internal blank line is preserved as two Text("\n") tokens (the paragraph
-        // closing newline plus the blank line's own), and the blank line before the sibling
-        // item is preserved at the list level. Each item's own closing line break (the line
-        // ending of the item's final line) is consumed, not emitted: a list item is a box
-        // that already closes on a fresh line.
-        Assert.Equal(3, whitespace.Count);
+        // closing newline plus the blank line's own), the item's final line's closing newline
+        // is emitted by the item sub-document at the handoff, and the blank line before the
+        // sibling item is preserved at the list level (contract R2/R4).
+        Assert.Equal(4, whitespace.Count);
 
         Assert.Equal(markdown, text);
     }
@@ -362,17 +361,16 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
     }
 
     [Fact]
-    public void TestNestedOrderedListHasNoSeparatorNewline()
+    public void TestNestedOrderedListKeepsSeparatorNewline()
     {
-        // The newline between the item's paragraph and the nested ordered list is consumed,
-        // not emitted as a Text("\n") separator (a list item renders as a box that already
-        // closes on a fresh line). The stream carries the two content lines and no bare
-        // newline.
+        // The soft break a nested ordered list interrupts the item's paragraph with is kept
+        // as a Text("\n") separator (contract R2/R4): the item's paragraph flows into the
+        // nested list with its newline in the stream. The nested item's line has no ending
+        // at end of stream.
         var markdown = "1. AA\n   2. AA";
         var (tokens, text) = Tokenize(markdown);
         Assert.Equal(markdown, text);
-        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.Text && t.Value == "\n");
-        Assert.Equal(new[] { "AA", "AA" },
+        Assert.Equal(new[] { "AA", "\n", "AA" },
             tokens.Where(t => t.TokenType == MarkdownTokenType.Text).Select(t => t.Value).ToArray());
     }
 
@@ -390,7 +388,10 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
         Assert.Equal(3, items.Count);
         Assert.Equal(new[] { 1, 2, 3 },
             items.Select(i => Assert.IsType<OrderedListItemMetadata>(i.Metadata).Number).ToArray());
-        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.Text && t.Value == "\n");
+        // The separators the contract requires (contract R2/R4): the soft break before the
+        // nested list and the nested item's closing newline at the outdent handoff; the
+        // outer sibling's line has no ending at end of stream.
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.Text && t.Value == "\n"));
     }
 
     [Fact]
@@ -465,13 +466,13 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
     }
 
     [Fact]
-    public void TestNestedUnorderedListHasNoSeparatorNewline()
+    public void TestNestedUnorderedListKeepsSeparatorNewlines()
     {
         // A nested unordered list after a sibling item interrupts the item's paragraph the
-        // same way a sibling does: the newline the nested marker sits on is consumed, not
-        // emitted as a Text("\n") separator (a list item renders as a box that already
-        // closes on a fresh line). The nested "- C" list belongs inside item "B", and the
-        // stream carries no bare newline.
+        // same way a sibling does: the soft break is kept as a Text("\n") separator
+        // (contract R2/R4). The nested "- C" list belongs inside item "B"; the separators
+        // are the closing newline between the sibling items and that soft break, and the
+        // nested item's line has no ending at end of stream.
         var markdown = "+ A\n+ B\n  - C";
         var (tokens, text) = Tokenize(markdown);
         Assert.Equal(markdown, text);
@@ -480,8 +481,7 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
         Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.ListEnd));
         var items = tokens.Where(t => t.TokenType == MarkdownTokenType.UnorderedListItem).ToList();
         Assert.Equal(3, items.Count);
-        Assert.DoesNotContain(tokens, t => t.TokenType == MarkdownTokenType.Text && t.Value == "\n");
-        Assert.Equal(new[] { "A", "B", "C" },
+        Assert.Equal(new[] { "A", "\n", "B", "\n", "C" },
             tokens.Where(t => t.TokenType == MarkdownTokenType.Text).Select(t => t.Value).ToArray());
     }
 }

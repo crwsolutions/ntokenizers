@@ -62,37 +62,19 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     /// the remaining content is parsed as a full markdown sub-document.
     /// </summary>
     /// <param name="depth">The blockquote nesting depth (0 for the top-level document).</param>
-    /// <param name="dropClosingNewline">When set, this instance runs as a content sub-document
-    /// (a list item or a custom container) and drops the sub-document's own closing line break:
-    /// the paragraph's held soft break at end of stream is consumed but not emitted. A list item
-    /// or container renders as a box that already closes on a fresh line, so the terminating line
-    /// must not appear inside the box (it would show as a trailing blank line in console output).</param>
-    /// <param name="inListItemContent">When set, this instance runs as a list item's content
-    /// sub-document (see the <paramref name="dropClosingNewline"/> note above).</param>
     /// <param name="containerMode">When set, this instance runs as a custom container's content
     /// sub-document: at each line start a bare <c>:::</c> closing-fence line (when no container
     /// is open at this level) ends the instance and is left to the tokenizer that opened the
     /// container.</param>
-    internal MarkdownTokenizer(int depth, bool dropClosingNewline = false, bool inListItemContent = false, bool containerMode = false)
+    internal MarkdownTokenizer(int depth, bool containerMode = false)
     {
         _depth = depth;
-        _dropClosingNewline = dropClosingNewline;
-        _inListItemContent = inListItemContent;
         _containerMode = containerMode;
     }
 
     // The blockquote nesting depth: 0 for the top-level document, N for the content of the
     // N-th nested blockquote. Marker K of an input line belongs to nesting level K.
     private readonly int _depth;
-
-    // Set on a list item's content sub-document: the item's own closing line break is
-    // consumed but not emitted at end of stream (see ParseAsync end-of-stream flush).
-    private readonly bool _dropClosingNewline;
-
-    // Set on a list item's content sub-document: drops the soft break a nested list
-    // interrupts the item's paragraph with, so the item's paragraph flows directly into
-    // the nested list.
-    private readonly bool _inListItemContent;
 
     // Set on a custom container's content sub-document: at each line start a bare ':::'
     // closing-fence line ends this instance (the line is left to the tokenizer that opened
@@ -118,10 +100,19 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     // it at a line start), so the next line's start is re-offered to the decision table.
     private bool _prefixConsumedThisLine = true;
 
+    // Set by the line-start constructs that consume through a line boundary (a blockquote's
+    // sub-document, a list item's content reader, a custom container's opening, a footnote
+    // definition's content reader, and a table): when such a construct returns, the stream
+    // sits at a new line, so that line must be re-offered to the blockquote decision table.
+    // The constructs that stop before their own line ending (an ATX heading, a thematic
+    // break, a code fence, a container closing fence) leave the line ending for the main
+    // loop, which processes it as a character and resets the prefix flag itself - running
+    // the decision table on that bare line ending would mistake it for a new line start.
+    private bool _constructCrossedLineBoundary;
+
     private bool _atLineStart = true;
     private BlockContext _block = BlockContext.None;
     private bool _pendingSoftBreak;
-    private bool _listItemOwnsLineBreak;
     private bool _listItemHasNormalizedTabPadding;
 
     // The open list, if any. The line-start check keeps appending compatible items and
@@ -278,21 +269,14 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
                         }
                         else
                         {
-                            // Eat the item's trailing line break, exactly as the line-start
-                            // construct path does, so only real blank lines surface as Text.
-                            bool ateNewline = false;
-                            bool listItemOwnsLineBreak = _listItemOwnsLineBreak;
-                            _listItemOwnsLineBreak = false;
-                            if (!listItemOwnsLineBreak && Peek() == '\r')
-                                Read();
-                            if (!listItemOwnsLineBreak && Peek() == '\n')
-                            {
-                                Read();
-                                ateNewline = true;
-                            }
-                            if (_depth > 0 || ateNewline)
+                            // The item's content reader consumed through a line boundary, so
+                            // the next line is re-offered to the decision table. The item's
+                            // own closing line break is emitted by the item's sub-document
+                            // (its end-of-stream flush), never eaten here.
+                            if (_depth > 0)
                                 _prefixConsumedThisLine = false;
                             _containerFenceChecked = false;
+                            _constructCrossedLineBoundary = false;
                             continue;
                         }
                     }
@@ -324,33 +308,21 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
                     await CloseParagraphAsync();
                     _pendingSoftBreak = false;
 
-                    //Eat newline after line-start construct
-                    bool ateNewline = false;
-                    bool listItemOwnsLineBreak = _listItemOwnsLineBreak;
-                    _listItemOwnsLineBreak = false;
-                    if (!listItemOwnsLineBreak && Peek() == '\r')
-                    {
-                        Read();
-                    }
-                    if (!listItemOwnsLineBreak && Peek() == '\n')
-                    {
-                        Read();
-                        ateNewline = true;
-                    }
-
                     _atLineStart = true;
-                    // After a line-start construct the stream sits at a line start. In blockquote
-                    // mode the construct may have consumed the line ending itself, in which case
-                    // this level never processed a '\n'; reset the per-line prefix flag
-                    // unconditionally so the next line is re-offered to the decision table.
-                    if (_depth > 0 || ateNewline)
+                    // No construct eats a line ending (block-separator whitespace contract):
+                    // a construct that stopped before its own line ending leaves it for the
+                    // main loop, which processes it as a character and resets the per-line
+                    // prefix flag itself. A construct that consumed through a line boundary
+                    // (_constructCrossedLineBoundary) leaves the stream at a new line, so in
+                    // blockquote mode that line is re-offered to the decision table here.
+                    if (_depth > 0 && _constructCrossedLineBoundary)
                     {
                         _prefixConsumedThisLine = false;
                     }
+                    _constructCrossedLineBoundary = false;
 
-                    // The same applies to the container closing-fence guard: a construct may
-                    // have consumed the line ending itself (a code fence eats its own closing
-                    // line break), so the guard is reset unconditionally.
+                    // The container closing-fence guard is reset unconditionally: the next
+                    // line start must run the check again.
                     _containerFenceChecked = false;
 
                     continue;
@@ -421,7 +393,15 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
                 }
                 else
                 {
-                    // Not in a paragraph: keep the line break as plain text (baseline behavior).
+                    // Not in a paragraph: the line break is block separation (contract R2),
+                    // kept as plain text - with CRLF normalized to a single \n, the same
+                    // normalization the paragraph path applies (a \r never appears in the
+                    // stream). The '\n' was just appended, so a preceding '\r' sits at
+                    // Length - 2.
+                    if (_buffer.Length >= 2 && _buffer[_buffer.Length - 2] == '\r')
+                    {
+                        _buffer.Remove(_buffer.Length - 2, 1);
+                    }
                     _pendingSoftBreak = false;
                     await EmitTextAsync();
                 }
@@ -442,18 +422,9 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // trailing newline, as a Text("\n") separator after the PEnd); an open list is
         // closed as well.
         await EmitTextAsync();
-        // A list item's content sub-document consumes the item's own closing line break
-        // without emitting it: a list item renders as a box that already closes on a fresh
-        // line, so the terminating line must not appear inside the box (it would show as a
-        // trailing blank line in console output). The held soft break at this point is the
-        // item's closing newline, so dropping it before CloseParagraph suppresses the
-        // trailing Text("\n") inside the item. In-item paragraph separators are unaffected:
-        // they are flushed by CloseParagraph at the blank line that precedes them, before
-        // end of stream.
-        if (_dropClosingNewline)
-        {
-            _pendingSoftBreak = false;
-        }
+        // End of stream is not special (contract R7): a sub-document's closing line break -
+        // a list item's, a container's, a footnote definition's - is emitted by the flush
+        // above like any other line ending.
         await CloseParagraphAsync();
         _pendingSoftBreak = false;
         await EmitListEndAsync();
@@ -529,9 +500,8 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     /// as decoration; otherwise this level ends and the line is left for the outer
     /// tokenizer.</item>
     /// <item>A blank line (no prefix) closes the paragraph and ends the quote. The blank
-    /// line is consumed to advance the stream but not emitted: a quote renders as a box
-    /// that already closes on a fresh line, so the terminating line must not appear inside
-    /// the box.</item>
+    /// line is left untouched for the outer tokenizer, which parses and emits it; the
+    /// quoted paragraph's held soft break is flushed as this level's last token.</item>
     /// <item>An indented line (four or more columns, no prefix) ends the quote when no
     /// paragraph is open, so the outer tokenizer can start an indented code block.</item>
     /// <item>A line starting a line-start construct ends the quote, leaving the line untouched.</item>
@@ -619,17 +589,13 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             return false;
         }
 
-        // Row 2: a blank line (no prefix) ends the quote. The paragraph is closed first. The
-        // blank line is consumed to advance the stream but NOT emitted: a quote renders as a
-        // box that already closes on a fresh line, so the terminating blank line must not
-        // appear inside the box (it would show as a trailing blank line in console output).
+        // Row 2: a blank line (no prefix) ends the quote. The paragraph is closed first,
+        // flushing its held soft break (the quoted line's ending) as this level's last
+        // token; the blank line itself is left untouched for the outer tokenizer, which
+        // parses and emits it (contract R2/R4: a container boundary never eats a newline).
         if (IndentedCodeBlockContentTokenizer.PeekCurrentLineKind(this) == IndentedCodeBlockContentTokenizer.LineStart.Blank)
         {
-            _pendingSoftBreak = false;
             await CloseParagraphAsync();
-
-            IndentedCodeBlockContentTokenizer.ReadLineText(this);
-            await EmitTextAsync();
             return false;
         }
 
@@ -837,6 +803,9 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             new FootnoteDefinitionMetadata(id.ToString(), reader, Bob, _lookaheadBuffer)));
 
         reader.Handoff(_lookaheadBuffer);
+        // The definition's content reader ran to the definition's end and handed the ending
+        // line back: a line boundary was crossed.
+        _constructCrossedLineBoundary = true;
         return true;
     }
 
@@ -891,8 +860,8 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     // that would leak the '>' markers into the code (and a prefixed closing fence would go
     // unrecognized), so the reader carried by the metadata is wrapped to strip this level's
     // markers while keeping them in the faithful text. The fence content is streamed when
-    // the client handler calls metadata.ParseInlinesAsync; the post-emit work (the fence
-    // newline consumption in TryParseCodeFence) runs right after the awaited emit.
+    // the client handler calls metadata.ParseInlinesAsync; the post-emit work below runs
+    // right after the awaited emit.
     private async Task EmitCodeBlockAsync<TToken>(CodeBlockMetadata<TToken> metadata) where TToken : IToken
     {
         await _onToken(new MarkdownToken(MarkdownTokenType.CodeBlock, string.Empty, metadata));
@@ -1022,15 +991,15 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             Read();
 
         // The content is a full markdown sub-document parsed by a nested tokenizer at one
-        // deeper level, so the quote it opens is level _depth + 1. The nested tokenizer
-        // consumes the block's own closing line break without emitting it: a blockquote
-        // renders as a box that already closes on a fresh line, so the terminating line
-        // must not appear inside the box. The content is streamed when the client handler
-        // calls metadata.ParseInlinesAsync; the post-emit work (the return below) runs
-        // right after the awaited emit.
+        // deeper level, so the quote it opens is level _depth + 1. The nested tokenizer runs
+        // to the quote's end and leaves the ending line untouched; the quoted lines' own
+        // line endings are emitted by the sub-document (contract R2/R4). The content is
+        // streamed when the client handler calls metadata.ParseInlinesAsync; the post-emit
+        // work (the return below) runs right after the awaited emit.
         await _onToken(new MarkdownToken(MarkdownTokenType.Blockquote, string.Empty,
             new BlockquoteMetadata(_depth + 1, Reader, Bob, _lookaheadBuffer)));
 
+        _constructCrossedLineBoundary = true;
         return true;
     }
 
@@ -1165,14 +1134,9 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // A list is a block construct: it terminates an open paragraph. Close it before
         // emitting the list so the token order is ParagraphBlockEnd → ListStart → items.
         // A nested list (ordered or unordered) interrupts the item's paragraph the same way
-        // a sibling item does: the newline the nested marker sits on is consumed, not emitted
-        // as a separator, so the item's paragraph flows directly into the nested list (a list
-        // item renders as a box that already closes on a fresh line). Drop the held soft break
-        // before closing so CloseParagraph does not flush it as a Text("\n") separator.
-        if (_inListItemContent && _block == BlockContext.Paragraph)
-        {
-            _pendingSoftBreak = false;
-        }
+        // a sibling item does: the paragraph's held soft break is flushed as a Text("\n")
+        // separator, so the item's paragraph flows into the nested list with its newline in
+        // the stream (contract R2/R4: no construct drops a newline).
         await CloseParagraphAsync();
         _pendingSoftBreak = false;
 
@@ -1299,16 +1263,16 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             if (item.Kind == ListKind.Unordered)
             {
                 await _onToken(new MarkdownToken(MarkdownTokenType.UnorderedListItem, string.Empty,
-                    new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0, dropClosingNewline: true, inListItemContent: true), reader, Bob, _lookaheadBuffer)));
+                    new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0), reader, Bob, _lookaheadBuffer)));
             }
             else
             {
                 await _onToken(new MarkdownToken(MarkdownTokenType.OrderedListItem, string.Empty,
-                    new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0, dropClosingNewline: true, inListItemContent: true), reader, Bob, _lookaheadBuffer)));
+                    new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0), reader, Bob, _lookaheadBuffer)));
             }
 
             reader.Handoff(_lookaheadBuffer);
-            _listItemOwnsLineBreak = true;
+            _constructCrossedLineBoundary = true;
             return;
         }
 
@@ -1348,16 +1312,16 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         if (item.Kind == ListKind.Unordered)
         {
             await _onToken(new MarkdownToken(MarkdownTokenType.UnorderedListItem, string.Empty,
-                new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0, dropClosingNewline: true, inListItemContent: true), quotedReader, Bob, _lookaheadBuffer)));
+                new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0), quotedReader, Bob, _lookaheadBuffer)));
         }
         else
         {
             await _onToken(new MarkdownToken(MarkdownTokenType.OrderedListItem, string.Empty,
-                new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0, dropClosingNewline: true, inListItemContent: true), quotedReader, Bob, _lookaheadBuffer)));
+                new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0), quotedReader, Bob, _lookaheadBuffer)));
         }
 
         quotedReader.Handoff(_lookaheadBuffer);
-        _listItemOwnsLineBreak = true;
+        _constructCrossedLineBoundary = true;
     }
 
     private int GetListContentOffset(ListClassification item)
@@ -1420,21 +1384,8 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // the post-emit work below runs right after the awaited emit.
         await ParseCodeInlinesAsync(lang.ToString(), new string(fenceChar, fenceLength));
 
-        // Consume the fence's own closing line break (if any): a code fence renders as a
-        // unit that closes on a fresh line, so its terminating line break must not appear
-        // in the token stream. A blank line that separates this fence from the next block
-        // is still emitted as Text("\n") by the main loop.
-        if (Peek() == '\r')
-        {
-            Read();
-            if (Peek() == '\n')
-                Read();
-        }
-        else if (Peek() == '\n')
-        {
-            Read();
-        }
-
+        // The closing fence's own line ending is left in the stream: the main loop emits
+        // it as block separation (contract R1/R2 - no parser consumes a line ending).
         return true;
     }
 
@@ -1525,15 +1476,9 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
 
         string name = containerName.ToString().Trim();
 
-        // Consume the opening fence's own line break before the content sub-document runs:
-        // a container renders as a box that starts on a fresh line, so the trigger line's
-        // ending must not appear inside the box (the code fence gives its opening fence line
-        // the same treatment). The capture keeps the line break, so the faithful text is
-        // unaffected.
-        if (Peek() == '\r')
-            Read();
-        if (Peek() == '\n')
-            Read();
+        // The opening fence's own line ending is left in the stream: the content sub-document
+        // starts at it and emits it as the separation between the fence line and the content
+        // (contract R1/R2 - no parser consumes a line ending).
 
         // Inside a blockquote the content reader strips this level's quote markers, so the
         // container's content lines are parsed without the '>' decoration and a prefixed
@@ -1549,6 +1494,9 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         await _onToken(new MarkdownToken(MarkdownTokenType.CustomContainer, name,
             new CustomContainerMetadata(name, reader, Bob, _lookaheadBuffer)));
 
+        // The content sub-document ran to the container's end (the closing fence line, left
+        // untouched, or end of stream): a line boundary was crossed.
+        _constructCrossedLineBoundary = true;
         return true;
     }
 
@@ -1621,17 +1569,20 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
 
         // The table rows are streamed when the client handler calls
         // metadata.ParseInlinesAsync; the awaited emit completes the whole table. The
-        // sub-tokenizer consumes through the table's last line ending and stops at the
-        // next line start or end of stream, so the parent has nothing left to consume
-        // here (the optional closing pipe read this replaced was unreachable: the
-        // sub-tokenizer claims every following line that starts with '|'). Inside a
-        // quote the metadata carries this level's depth so the sub-tokenizer chains the
-        // table across the quoted lines (issue #83): each continuation line starts with
+        // sub-tokenizer stops before the table's last line ending, so the parent still has
+        // that line ending to process (the optional closing pipe read this replaced was
+        // unreachable: the sub-tokenizer claims every following line that starts with '|').
+        // Inside a quote the metadata carries this level's depth so the sub-tokenizer chains
+        // the table across the quoted lines (issue #83): each continuation line starts with
         // this level's marker chain, which the sub-tokenizer strips before deciding on
         // the row.
         await _onToken(new MarkdownToken(MarkdownTokenType.Table, string.Empty,
             new TableMetadata(Reader, Bob, _lookaheadBuffer, _depth)));
 
+        // The table stops before its own line ending (block-separator whitespace contract
+        // R5/D2b): the main loop processes it as a character and re-arms the per-line prefix
+        // flag itself, so no line boundary was crossed here.
+        _constructCrossedLineBoundary = false;
         return true;
     }
 }

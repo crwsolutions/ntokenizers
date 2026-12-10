@@ -8,9 +8,10 @@ namespace NTokenizers.Markdown;
 /// emitted as Text tokens using the same word rule as the main MarkdownTokenizer loop (a
 /// word is emitted at every space that follows more than one buffered character, and line
 /// breaks stay literal). No inline syntax is parsed: the content is code, not markdown.
-/// The block ends at a non-indented, non-blank line (which is left untouched in the stream
-/// for the main tokenizer) or at end of stream. Only the start of the next line (indentation
-/// plus first character) ever needs to be looked ahead, so the lookahead stays bounded.
+/// The block ends at a non-indented line, at a blank line that no code line follows, or at
+/// end of stream: those lines are left untouched in the stream for the tokenizer that owns
+/// them. Only line starts (indentation plus first character) are ever looked ahead, so the
+/// lookahead stays bounded.
 /// </summary>
 internal sealed class IndentedCodeBlockContentTokenizer : BaseMarkdownTokenizer
 {
@@ -35,40 +36,55 @@ internal sealed class IndentedCodeBlockContentTokenizer : BaseMarkdownTokenizer
             if (kind == LineStart.IndentedContent)
             {
                 // Code content: flush the pending blank lines that precede it, then emit
-                // this line (its first four columns removed). The line ending is included
-                // only when the input has one, so the token stream stays faithful to the
-                // input.
-                (string line, bool hasLineEnding) = ReadLineText(this);
+                // this line (its first four columns removed). Its line ending stays inside
+                // the content - except on the block's last line, whose ending is block
+                // separation: it is left in the stream for the tokenizer that owns the line
+                // (contract R5/D3a).
+                bool lastLine = !BlockContinuesAfterLine(this, LineEndOffset(this));
+                (string line, bool hasLineEnding) = ReadLineText(this, consumeLineEnding: !lastLine);
                 await EmitTextAsync();
                 _pendingBlankContent.Append(RemoveLeadingIndent(line));
-                if (hasLineEnding)
+                if (hasLineEnding && !lastLine)
                 {
                     _pendingBlankContent.Append('\n');
                 }
                 await EmitContentAsync(_pendingBlankContent.ToString());
                 _pendingBlankContent.Clear();
+                if (lastLine)
+                {
+                    break; // The line ending is left for the owning tokenizer's main loop.
+                }
                 continue;
             }
 
             if (kind == LineStart.Blank)
             {
-                // A blank line may be followed by code content: buffer it tentatively. Its
-                // first four columns are removed too, so an indented blank line keeps any
-                // whitespace beyond those columns. A blank line always ends the line in
-                // the input, so its line ending is buffered as well.
-                (string line, _) = ReadLineText(this);
-                await EmitTextAsync();
-                _pendingBlankContent.Append(RemoveLeadingIndent(line)).Append('\n');
+                // A blank line belongs to the block when code content follows it - after any
+                // number of blank lines: a trailing blank run is not the block's content and
+                // is left untouched, so the tokenizer that owns the line emits it
+                // (contract R1/R2). A blank line that is part of the block is buffered with
+                // the lines around it, its first four columns removed so an indented blank
+                // line keeps any whitespace beyond those columns.
+                if (PeekCurrentLineKind(this, EndOfBlankRun(this)) != LineStart.IndentedContent)
+                {
+                    break;
+                }
+
+                while (PeekCurrentLineKind(this) == LineStart.Blank)
+                {
+                    (string line, _) = ReadLineText(this);
+                    await EmitTextAsync();
+                    _pendingBlankContent.Append(RemoveLeadingIndent(line)).Append('\n');
+                }
                 continue;
             }
 
             // A non-indented, non-blank line ends the block. It is left untouched so the
-            // main tokenizer processes it as a normal line; the pending blank lines before
-            // it are dropped. End of stream also ends the block.
+            // tokenizer that owns it processes it as a normal line. End of stream also ends
+            // the block.
             break;
         }
 
-        _pendingBlankContent.Clear(); // Trailing blank lines do not belong to the block.
         await EmitTextAsync();
     }
 
@@ -161,9 +177,11 @@ internal sealed class IndentedCodeBlockContentTokenizer : BaseMarkdownTokenizer
     /// Reads one line from the stream of the given tokenizer: the line content (with any
     /// trailing \r removed; an empty string at end of stream) and whether a line ending was
     /// present. The line ending is consumed as well, leaving the position at the start of
-    /// the next line. The caller decides whether to include the line ending in its output.
+    /// the next line - unless <paramref name="consumeLineEnding"/> is false, which leaves
+    /// the position at the line ending for the caller to hand it back. The caller decides
+    /// whether to include the line ending in its output.
     /// </summary>
-    internal static (string line, bool hasLineEnding) ReadLineText(BaseTokenizer<MarkdownToken> tokenizer)
+    internal static (string line, bool hasLineEnding) ReadLineText(BaseTokenizer<MarkdownToken> tokenizer, bool consumeLineEnding = true)
     {
         var line = new StringBuilder();
         while (true)
@@ -180,11 +198,79 @@ internal sealed class IndentedCodeBlockContentTokenizer : BaseMarkdownTokenizer
             line.Length--;
         }
         bool hasLineEnding = tokenizer.Peek() == '\n';
-        if (hasLineEnding)
+        if (hasLineEnding && consumeLineEnding)
         {
             tokenizer.Read();
         }
         return (line.Length > 0 ? line.ToString() : string.Empty, hasLineEnding);
+    }
+
+    /// <summary>
+    /// The offset just past the line ending of the line that starts <paramref name="offset"/>
+    /// characters ahead, or -1 when the stream ends within that line. Only the line's own
+    /// characters are examined, so the lookahead stays bounded by the line.
+    /// </summary>
+    private static int LineEndOffset(BaseTokenizer<MarkdownToken> tokenizer, int offset = 0)
+    {
+        int pos = offset;
+        while (true)
+        {
+            char c = tokenizer.PeekAhead(pos);
+            if (c == '\0')
+            {
+                return -1;
+            }
+            if (c == '\n')
+            {
+                return pos + 1;
+            }
+            pos++;
+        }
+    }
+
+    /// <summary>
+    /// Whether the indented code block continues after the line that starts at
+    /// <paramref name="offset"/>: code content on the very next line, or a blank run that
+    /// code content follows.
+    /// </summary>
+    private static bool BlockContinuesAfterLine(BaseTokenizer<MarkdownToken> tokenizer, int offset)
+    {
+        if (offset < 0)
+        {
+            return false; // The line ends the stream: it is the block's last line.
+        }
+
+        LineStart next = PeekCurrentLineKind(tokenizer, offset);
+        if (next == LineStart.IndentedContent)
+        {
+            return true;
+        }
+        if (next != LineStart.Blank)
+        {
+            return false;
+        }
+
+        return PeekCurrentLineKind(tokenizer, EndOfBlankRun(tokenizer, offset)) == LineStart.IndentedContent;
+    }
+
+    /// <summary>
+    /// The offset of the first non-blank line at or after <paramref name="offset"/>: the end
+    /// of the blank run that starts there. Only line starts are examined, so the lookahead
+    /// stays bounded by the run itself.
+    /// </summary>
+    private static int EndOfBlankRun(BaseTokenizer<MarkdownToken> tokenizer, int offset = 0)
+    {
+        int pos = offset;
+        while (PeekCurrentLineKind(tokenizer, pos) == LineStart.Blank)
+        {
+            int lineEnd = LineEndOffset(tokenizer, pos);
+            if (lineEnd < 0)
+            {
+                return pos; // The blank line ends the stream: no line follows the run.
+            }
+            pos = lineEnd;
+        }
+        return pos;
     }
 
     /// <summary>

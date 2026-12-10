@@ -113,7 +113,10 @@ public class MarkdownTokenizerTableTests : MarkdownTokenizerTestBase
         var markdown = "| | | |\r\n|:---|:---:|---:|\r\n";
         var (tokens, text) = Tokenize(markdown);
         var tableMetadata = tokens[0].Metadata as TableMetadata;
-        Assert.Equal(9, tokens.Count);
+        // 9 table tokens plus the table's last line ending: the row grid keeps the endings
+        // between rows as structure, but the table's own last ending is block separation
+        // (contract R5/D2b), emitted by the tokenizer that owns the line.
+        Assert.Equal(10, tokens.Count);
         Assert.Equal(MarkdownTokenType.Table, tokens[0].TokenType);
         Assert.Equal(string.Empty, tokens[0].Value);
         Assert.Equal(MarkdownTokenType.TableRow, tokens[1].TokenType);
@@ -132,6 +135,8 @@ public class MarkdownTokenizerTableTests : MarkdownTokenizerTestBase
         Assert.Equal(" ", tokens[7].Value);
         Assert.Equal(MarkdownTokenType.TableAlignments, tokens[8].TokenType);
         Assert.Equal(string.Empty, tokens[8].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[9].TokenType);
+        Assert.Equal("\n", tokens[9].Value);
         Assert.Equal(Justify.Left, tableMetadata!.Alignments![0]);
         Assert.Equal(Justify.Center, tableMetadata!.Alignments![1]);
         Assert.Equal(Justify.Right, tableMetadata!.Alignments![2]);

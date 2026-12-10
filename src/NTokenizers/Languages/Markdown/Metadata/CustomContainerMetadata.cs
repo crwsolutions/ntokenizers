@@ -26,5 +26,5 @@ public sealed class CustomContainerMetadata(string name, TextReader reader, Stri
     public string Name { get; } = name;
 
     internal override Task RunInlinesAsync(Func<MarkdownToken, Task> onToken, CancellationToken ct) =>
-        new MarkdownTokenizer(0, dropClosingNewline: true, containerMode: true).ParseAsync(Reader, Capture, Lookahead, ct, onToken);
+        new MarkdownTokenizer(0, containerMode: true).ParseAsync(Reader, Capture, Lookahead, ct, onToken);
 }
