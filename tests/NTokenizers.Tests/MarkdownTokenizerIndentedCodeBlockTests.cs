@@ -12,8 +12,7 @@ namespace Markdown;
 /// than one buffered character, so the emitted token includes the triggering space).
 /// Blank lines inside the block are held until the next line is known, so they are merged
 /// into the content of the following code line. A trailing blank run is not the block's
-/// content, and the block's last line leaves its line ending in the stream as separation
-/// (contract R5/D3a).
+/// content, and the block's last line leaves its line ending in the stream as separation.
 /// </summary>
 public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
 {
@@ -36,7 +35,7 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
 
     // Example 107: a simple indented code block, one Text token per word. A line ending is
     // included when the input line has one and the block continues; the block's last line
-    // leaves its ending to the stream (contract D3a). The first four columns of indentation
+    // leaves its ending to the stream. The first four columns of indentation
     // are stripped from the code content.
     [Fact]
     public void TestSimpleIndentedCodeBlock()
@@ -170,7 +169,7 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
     // Example 117: leading and trailing blank lines are not part of the block. The blank
     // lines before the block are emitted as plain whitespace Text tokens (the existing
     // behavior); a trailing blank run is left untouched and the tokenizer that owns it emits
-    // it, so every line ending of the input reaches the stream (contract R1/R2/R7).
+    // it, so every line ending of the input reaches the stream.
     [Fact]
     public void TestTrailingBlankLinesAreNotPartOfTheBlock()
     {
@@ -220,7 +219,7 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
 
     // A blank line followed by a non-indented line ends the block. The blank line is not the
     // block's content: the block's last line leaves its line ending in the stream and the
-    // blank line's own ending follows it, both as separation (contract R1/R2).
+    // blank line's own ending follows it, both as separation.
     [Fact]
     public void TestBlankLineFollowedByTextEndsBlock()
     {
@@ -238,8 +237,8 @@ public class MarkdownTokenizerIndentedCodeBlockTests : MarkdownTokenizerTestBase
         Assert.Equal(markdown, text);
     }
 
-    // A blank line at the end of the stream ends the block. End of stream is not special
-    // (contract R7): the block's last line ending and the blank line are both emitted.
+    // A blank line at the end of the stream ends the block. End of stream is not special:
+    // the block's last line ending and the blank line are both emitted.
     [Fact]
     public void TestBlankLineAtEndOfStreamEndsBlock()
     {

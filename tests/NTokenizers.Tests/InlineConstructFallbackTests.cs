@@ -47,7 +47,7 @@ public class InlineConstructFallbackTests : MarkdownTokenizerTestBase
         Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.ParagraphBlockStart));
         Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.ParagraphBlockEnd));
 
-        // Contract R1: no construct consumes a line ending. A content token therefore never
+        // No construct consumes a line ending. A content token therefore never
         // carries a line ending next to text - newlines appear only as whitespace-only
         // separation tokens.
         foreach (var token in tokens.Where(t => t.TokenType == MarkdownTokenType.Text))

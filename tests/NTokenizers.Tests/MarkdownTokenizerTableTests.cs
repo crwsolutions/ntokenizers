@@ -114,8 +114,8 @@ public class MarkdownTokenizerTableTests : MarkdownTokenizerTestBase
         var (tokens, text) = Tokenize(markdown);
         var tableMetadata = tokens[0].Metadata as TableMetadata;
         // 9 table tokens plus the table's last line ending: the row grid keeps the endings
-        // between rows as structure, but the table's own last ending is block separation
-        // (contract R5/D2b), emitted by the tokenizer that owns the line.
+        // between rows as structure, but the table's own last ending is block separation,
+        // emitted by the tokenizer that owns the line.
         Assert.Equal(10, tokens.Count);
         Assert.Equal(MarkdownTokenType.Table, tokens[0].TokenType);
         Assert.Equal(string.Empty, tokens[0].Value);

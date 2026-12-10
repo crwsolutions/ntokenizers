@@ -250,8 +250,8 @@ public class BlockQuotesTests
         var input = ">     code\n\n>    not code";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
         // Matches the CommonMark structure: a blank line carries no quote marker, so it ends
-        // the quote and the following marked line opens a sibling quote (contract R2: the
-        // tokenizer that owns a line emits its ending, and a container boundary never eats one).
+        // the quote and the following marked line opens a sibling quote: the tokenizer
+        // that owns a line emits its ending, and a container boundary never eats one.
         // Deviation: the second quote's indentation beyond the prefix is preserved.
         Assert.Equal(
             "<blockquote>\n<pre><code>code\n</code></pre>\n" +

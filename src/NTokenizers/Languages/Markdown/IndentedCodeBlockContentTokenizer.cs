@@ -38,8 +38,7 @@ internal sealed class IndentedCodeBlockContentTokenizer : BaseMarkdownTokenizer
                 // Code content: flush the pending blank lines that precede it, then emit
                 // this line (its first four columns removed). Its line ending stays inside
                 // the content - except on the block's last line, whose ending is block
-                // separation: it is left in the stream for the tokenizer that owns the line
-                // (contract R5/D3a).
+                // separation: it is left in the stream for the tokenizer that owns the line.
                 bool lastLine = !BlockContinuesAfterLine(this, LineEndOffset(this));
                 (string line, bool hasLineEnding) = ReadLineText(this, consumeLineEnding: !lastLine);
                 await EmitTextAsync();
@@ -61,8 +60,8 @@ internal sealed class IndentedCodeBlockContentTokenizer : BaseMarkdownTokenizer
             {
                 // A blank line belongs to the block when code content follows it - after any
                 // number of blank lines: a trailing blank run is not the block's content and
-                // is left untouched, so the tokenizer that owns the line emits it
-                // (contract R1/R2). A blank line that is part of the block is buffered with
+                // is left untouched, so the tokenizer that owns the line emits it. A blank
+                // line that is part of the block is buffered with
                 // the lines around it, its first four columns removed so an indented blank
                 // line keeps any whitespace beyond those columns.
                 if (PeekCurrentLineKind(this, EndOfBlankRun(this)) != LineStart.IndentedContent)

@@ -107,10 +107,10 @@ public class IndentedCodeBlocksTests
         var input = "\n    \n    foo\n    \n";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
         // Deviation: the blank lines around the block are separation the tokenizer emits
-        // faithfully (contract R2). The writer renders separation as a line break, and the
-        // separator at end of stream is no exception, so the document ends with a trailing
-        // line break. Trimming separation at end of stream is a renderer decision (contract
-        // R7); the ToHtml writer keeps it, like every other line break it writes.
+        // faithfully. The writer renders separation as a line break, and the separator at
+        // end of stream is no exception, so the document ends with a trailing line break.
+        // Trimming separation at end of stream is a renderer decision; the ToHtml writer
+        // keeps it, like every other line break it writes.
         Assert.Equal("<pre><code>foo\n</code></pre>\n", html);
     }
 

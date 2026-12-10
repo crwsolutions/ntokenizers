@@ -137,7 +137,7 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
         var (tokens, text) = Tokenize(markdown);
         Assert.Equal(markdown, text);
         // A nested list interrupts the item's paragraph the same way a sibling item does:
-        // the soft break is kept as a Text("\n") separator (contract R2/R4).
+        // the soft break is kept as a Text("\n") separator.
         Assert.Equal(19, tokens.Count);
         Assert.Equal(MarkdownTokenType.ListStart, tokens[0].TokenType);
         Assert.Equal(MarkdownTokenType.ListEnd, tokens[^1].TokenType);
@@ -176,7 +176,7 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
         var markdown = "1. a\n2. b";
         var (tokens, text) = Tokenize(markdown);
         // The first item's closing line break is emitted as a Text("\n") separator between
-        // the items (contract R2); the last item's line has no ending at end of stream.
+        // the items; the last item's line has no ending at end of stream.
         Assert.Equal(11, tokens.Count);
         Assert.Equal(MarkdownTokenType.ListStart, tokens[0].TokenType);
         Assert.True(Assert.IsType<ListMetadata>(tokens[0].Metadata).IsOrdered);
@@ -245,7 +245,7 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
         // Item 1's internal blank line is preserved as two Text("\n") tokens (the paragraph
         // closing newline plus the blank line's own), the item's final line's closing newline
         // is emitted by the item sub-document at the handoff, and the blank line before the
-        // sibling item is preserved at the list level (contract R2/R4).
+        // sibling item is preserved at the list level.
         Assert.Equal(4, whitespace.Count);
 
         Assert.Equal(markdown, text);
@@ -364,7 +364,7 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
     public void TestNestedOrderedListKeepsSeparatorNewline()
     {
         // The soft break a nested ordered list interrupts the item's paragraph with is kept
-        // as a Text("\n") separator (contract R2/R4): the item's paragraph flows into the
+        // as a Text("\n") separator: the item's paragraph flows into the
         // nested list with its newline in the stream. The nested item's line has no ending
         // at end of stream.
         var markdown = "1. AA\n   2. AA";
@@ -388,7 +388,7 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
         Assert.Equal(3, items.Count);
         Assert.Equal(new[] { 1, 2, 3 },
             items.Select(i => Assert.IsType<OrderedListItemMetadata>(i.Metadata).Number).ToArray());
-        // The separators the contract requires (contract R2/R4): the soft break before the
+        // The separators this case requires: the soft break before the
         // nested list and the nested item's closing newline at the outdent handoff; the
         // outer sibling's line has no ending at end of stream.
         Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.Text && t.Value == "\n"));
@@ -469,8 +469,8 @@ public class MarkdownTokenizerListsTests : MarkdownTokenizerTestBase
     public void TestNestedUnorderedListKeepsSeparatorNewlines()
     {
         // A nested unordered list after a sibling item interrupts the item's paragraph the
-        // same way a sibling does: the soft break is kept as a Text("\n") separator
-        // (contract R2/R4). The nested "- C" list belongs inside item "B"; the separators
+        // same way a sibling does: the soft break is kept as a Text("\n") separator. The
+        // nested "- C" list belongs inside item "B"; the separators
         // are the closing newline between the sibling items and that soft break, and the
         // nested item's line has no ending at end of stream.
         var markdown = "+ A\n+ B\n  - C";

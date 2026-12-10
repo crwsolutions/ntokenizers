@@ -3,17 +3,18 @@ using NTokenizers.Markdown;
 namespace Markdown;
 
 /// <summary>
-/// Block-separator whitespace contract tests (issue #84). The contract (spec:
-/// <c>Workspace/issue-84-block-separator-whitespace-contract.md</c>, rules R1-R7):
-/// <list type="number">
-/// <item>R1 - no parser consumes a line ending; only the main loop of the owning tokenizer instance does
-/// (carve-out: table row-structure newlines, decision D2b).</item>
-/// <item>R2 - every line ending appears in the stream exactly once, as a whitespace-only
+/// Block-separator whitespace contract tests (issue #84). The contract is documented in
+/// AGENTS.md; the rules these tests assert are:
+/// <list type="bullet">
+/// <item>no parser consumes a line ending; only the main loop of the owning tokenizer instance
+/// does - the carve-out is the table row grid, which consumes the endings between rows as
+/// structure.</item>
+/// <item>every line ending appears in the stream exactly once, as a whitespace-only
 /// <see cref="MarkdownTokenType.Text"/> token immediately after the tokens of the line it ends;
 /// blank lines emit one token per line ending; CRLF normalizes to <c>\n</c>.</item>
-/// <item>R5 - section-internal line endings stay inside their section (paragraph soft breaks,
-/// code content lines); the table row grid is structure and never emits whitespace-only text.</item>
-/// <item>R7 - end of stream is not special; trailing newlines are emitted like any others.</item>
+/// <item>section-internal line endings stay inside their section (paragraph soft breaks, code
+/// content lines); the table row grid is structure and never emits whitespace-only text.</item>
+/// <item>end of stream is not special; trailing newlines are emitted like any others.</item>
 /// </list>
 /// The matrix asserts the exact separator sequence (whitespace-only <see cref="MarkdownTokenType.Text"/>
 /// values, in document order) for every block type x {no blank, one blank, two blanks after} x
@@ -47,10 +48,10 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     // The matrix: block x blank count x nesting context.
     //
     // Expected pattern: every line ending of the input is one separator, except the documented
-    // section-internal classes (R5/D2b/D3a): table row-structure newlines are dropped, and a
+    // section-internal classes: table row-structure newlines are dropped, and a
     // fenced code block's opening-fence ending and last-content-line ending are consumed by the
     // fence machinery. The indented-code matrix rows already count the last content line's
-    // ending as separation (D3a). A container context adds the opening fence's ending
+    // ending as separation. A container context adds the opening fence's ending
     // (separation before the content starts) and the closing-fence line's ending (its
     // characters are decoration).
     //
@@ -90,20 +91,20 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
         { "top/container/2blanks", "::: note\ninside\n:::\n\n\ntext after", ["\n", "\n", "\n", "\n", "\n"] },
 
         // Fenced code: the content ends without its final newline and the opening fence's
-        // ending is consumed by the fence machinery (section-internal, R5); the closing
+        // ending is consumed by the fence machinery (section-internal); the closing
         // fence's line ending and any blank lines are separation.
         { "top/fence/0blank", "```\ncode\n```\ntext after", ["\n"] },
         { "top/fence/1blank", "```\ncode\n```\n\ntext after", ["\n", "\n"] },
         { "top/fence/2blanks", "```\ncode\n```\n\n\ntext after", ["\n", "\n", "\n"] },
 
-        // Indented code (D3a): the last content line's ending leaves the content token and
+        // Indented code: the last content line's ending leaves the content token and
         // becomes separation; trailing blank lines are emitted, not dropped.
         { "top/indent/0blank", "    code\ntext after", ["\n"] },
         { "top/indent/1blank", "    code\n\ntext after", ["\n", "\n"] },
         { "top/indent/2blanks", "    code\n\n\ntext after", ["\n", "\n", "\n"] },
 
-        // Table (D2b): row-structure newlines stay dropped; the last row's line ending is
-        // separation. Today the blank line after a table is eaten (the off-by-one).
+        // Table: row-structure newlines stay dropped; the last row's line ending is
+        // separation, and the blank lines after the table are emitted.
         { "top/table/0blank", "| a |\n| - |\n| 1 |\ntext after", ["\n"] },
         { "top/table/1blank", "| a |\n| - |\n| 1 |\n\ntext after", ["\n", "\n"] },
         { "top/table/2blanks", "| a |\n| - |\n| 1 |\n\n\ntext after", ["\n", "\n", "\n"] },
@@ -194,19 +195,19 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
         { "cont/container/0blank", "::: outer\n::: note\ninside\n:::\n:::\ntext after", ["\n", "\n", "\n", "\n", "\n"] },
         { "cont/container/1blank", "::: outer\n::: note\ninside\n:::\n\n:::\ntext after", ["\n", "\n", "\n", "\n", "\n", "\n"] },
         { "cont/container/2blanks", "::: outer\n::: note\ninside\n:::\n\n\n:::\ntext after", ["\n", "\n", "\n", "\n", "\n", "\n", "\n"] },
-        // The fence's own opening-fence and last-content-line endings are section-internal
-        // (R5): only the closing fence's ending and the blank lines separate here.
+        // The fence's own opening-fence and last-content-line endings are section-internal:
+        // only the closing fence's ending and the blank lines separate here.
         { "cont/fence/0blank", "::: note\n```\ncode\n```\n:::\ntext after", ["\n", "\n", "\n"] },
         { "cont/fence/1blank", "::: note\n```\ncode\n```\n\n:::\ntext after", ["\n", "\n", "\n", "\n"] },
         { "cont/fence/2blanks", "::: note\n```\ncode\n```\n\n\n:::\ntext after", ["\n", "\n", "\n", "\n", "\n"] },
         // Indented code inside a container: the opening fence's ending, the block's last
-        // content line ending (D3a), any blank line and the closing fence's ending all
+        // content line ending, any blank line and the closing fence's ending all
         // separate - the same count as a paragraph in the same position.
         { "cont/indent/0blank", "::: note\n    code\n:::\ntext after", ["\n", "\n", "\n"] },
         { "cont/indent/1blank", "::: note\n    code\n\n:::\ntext after", ["\n", "\n", "\n", "\n"] },
         { "cont/indent/2blanks", "::: note\n    code\n\n\n:::\ntext after", ["\n", "\n", "\n", "\n", "\n"] },
         // Table in a container: the same count as indented code in the same position. Only
-        // the endings *between* rows are row structure (R5/D2b); the table's last row ending
+        // the endings *between* rows are row structure; the table's last row ending
         // separates like any other block's last line.
         { "cont/table/0blank", "::: note\n| a |\n| - |\n| 1 |\n:::\ntext after", ["\n", "\n", "\n"] },
         { "cont/table/1blank", "::: note\n| a |\n| - |\n| 1 |\n\n:::\ntext after", ["\n", "\n", "\n", "\n"] },
@@ -240,7 +241,7 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
 
         // Fenced code, table and container inside the definition: the sub-document parses them
         // exactly as it parses the same lines at top level, so the sequences match the top-level
-        // rows above (fence R5, table D2b, container's three separations).
+        // rows above.
         { "fn/fence/0blank", "[^a]: ```\ncode\n```\ntext after", ["\n"] },
         { "fn/fence/1blank", "[^a]: ```\ncode\n```\n\ntext after", ["\n", "\n"] },
         { "fn/fence/2blanks", "[^a]: ```\ncode\n```\n\n\ntext after", ["\n", "\n", "\n"] },
@@ -253,7 +254,7 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
 
         // Indented code cannot start on the definition's own line, so the block goes on the
         // definition's next line and the definition's own line ending is one separation more
-        // than the top-level row (D3a still applies to the code block itself).
+        // than the top-level row.
         { "fn/indent/0blank", "[^a]:\n    code\ntext after", ["\n", "\n"] },
         { "fn/indent/1blank", "[^a]:\n    code\n\ntext after", ["\n", "\n", "\n"] },
         { "fn/indent/2blanks", "[^a]:\n    code\n\n\ntext after", ["\n", "\n", "\n", "\n"] },
@@ -292,7 +293,7 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     {
         // Tight list: the first item's closing line ending separates the items (owned by the
         // item sub-document), and the last item's closing line ending is emitted at end of
-        // stream (R7 - end of stream is not special).
+        // stream - end of stream is not special.
         var (tokens, _, _) = MarkdownTokenizerTestBase.Tokenize("- a\n- b\n");
 
         // The first UnorderedListItem is index 1 (after ListStart); find the second one.
@@ -302,7 +303,7 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
         Assert.Equal(Nl, tokens[secondItem - 1].Value);
 
         // The last item's closing newline is emitted by the item sub-document's end-of-stream
-        // flush (R7); ListEnd - a zero-value structural marker - follows it as the stream's
+        // flush; ListEnd - a zero-value structural marker - follows it as the stream's
         // last token.
         Assert.Equal(MarkdownTokenType.ListEnd, tokens[^1].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[^2].TokenType);
@@ -332,7 +333,7 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     {
         // The first definition's closing line ending lands between the definitions (its
         // sub-document flushes when the reader hands back the next definition's line); the
-        // second definition's closing line ending is emitted at end of stream (R7).
+        // second definition's closing line ending is emitted at end of stream.
         var (tokens, _, _) = MarkdownTokenizerTestBase.Tokenize("[^a]: one\n[^b]: two\n");
 
         int secondDef = tokens.FindIndex(1, t => t.TokenType == MarkdownTokenType.FootnoteDefinition);
@@ -372,7 +373,7 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
         // The soft break a nested list interrupts the item's paragraph with is kept: the
         // item's paragraph flows into the nested list with its newline in the stream.
         // Expected separators: the soft break (after "one"), the inner item's closing newline
-        // (after "nested"), and the outer last item's closing newline at end of stream (R7).
+        // (after "nested"), and the outer last item's closing newline at end of stream.
         var (tokens, _, _) = MarkdownTokenizerTestBase.Tokenize("- one\n  - nested\n- two\n");
 
         Assert.Equal([Nl, Nl, Nl], SeparatorValues("- one\n  - nested\n- two\n"));
@@ -386,7 +387,7 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     }
 
     // ---------------------------------------------------------------------
-    // R7 - end of stream is not special.
+    // End of stream is not special.
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -400,15 +401,15 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     [Fact]
     public void FencedCodeAtEndOfStream_EmitsTheClosingLineEnding()
     {
-        // The fence section is internally consumed (R5): the opening fence's ending is eaten
+        // The fence section is internally consumed: the opening fence's ending is eaten
         // by the fence parser and the last content line's ending is trimmed from the content
         // (StripFinalLineFeed). The closing fence's line ending is separation and is emitted
-        // at end of stream like any others (R7).
+        // at end of stream like any others.
         Assert.Equal([Nl], SeparatorValues("```\ncode\n```\n"));
     }
 
     // ---------------------------------------------------------------------
-    // R2 - CRLF normalizes to \n; no \r ever appears in the stream.
+    // CRLF normalizes to \n; no \r ever appears in the stream.
     // ---------------------------------------------------------------------
 
     [Fact]
@@ -421,11 +422,11 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     }
 
     // ---------------------------------------------------------------------
-    // Line-fidelity property (spec section 9.2): every input line ending
+    // Line-fidelity property: every input line ending
     // appears in the stream exactly once - none silently lost, none invented.
     // Section-internal newlines are not lost either: paragraph soft breaks
     // and code content line endings stay inside their tokens. The only
-    // dropped class is the table row grid (D2b/R5): a table with T line
+    // dropped class is the table row grid: a table with T line
     // endings inside drops T-1 of them; its last line ending is separation.
     //
     // Language fenced-code documents are deliberately absent: the harness
@@ -436,7 +437,7 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     public static TheoryData<string, int> LineFidelityCorpus { get; } = new()
     {
         // No tables and no fences: stream newline count == input newline count. The fence
-        // entry carries the documented section-internal losses (R5): the fence's
+        // entry carries the documented section-internal losses: the fence's
         // opening-fence and last-content-line endings never reach the stream.
         { "# Title\n\n> quoted\n\n- item one\n- item two\n\n```\nint x;\n```\n", 8 },
         { "para one\npara two\n", 2 },
@@ -468,8 +469,8 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     }
 
     // ---------------------------------------------------------------------
-    // Console concatenation (spec section 9.3 / section 4.1): writing only
-    // token values reproduces the input's line structure - blank lines
+    // Console concatenation: writing only token values reproduces the input's
+    // line structure - blank lines
     // preserved, no glued blocks, zero block-specific code.
     // ---------------------------------------------------------------------
     // Language fenced-code documents are absent here too: their content

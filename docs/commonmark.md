@@ -105,7 +105,7 @@ The following CommonMark features are intentionally not supported due to the str
 
 ## Conformance status
 
-As of this release, **212 of the 652** [CommonMark 0.31.2 spec examples](https://spec.commonmark.org/0.31.2/) produce byte-identical output through `MarkdownConverter.ToHtml()`.
+As of this release, **213 of the 652** [CommonMark 0.31.2 spec examples](https://spec.commonmark.org/0.31.2/) produce byte-identical output through `MarkdownConverter.ToHtml()`.
 
 The repository contains a read-only conformance monitor, `tests/NTokenizers.Tests.ToHtml.CommonMark.Compliance`, that tracks how far the converter is from full conformance. Failing tests there are expected until the corresponding feature is implemented; the suite must never be modified, only the converter.
 

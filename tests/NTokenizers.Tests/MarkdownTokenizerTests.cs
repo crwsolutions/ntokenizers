@@ -585,7 +585,7 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
         var markdown = "---\n";
         var (tokens, text) = Tokenize(markdown);
         // The thematic break's line characters are decoration; its line ending is block
-        // separation and is emitted as a Text("\n") token (contract R1/R2).
+        // separation and is emitted as a Text("\n") token.
         Assert.Equal(2, tokens.Count);
         Assert.Equal(MarkdownTokenType.HorizontalRule, tokens[0].TokenType);
         Assert.Equal("---", tokens[0].Value);
@@ -600,7 +600,7 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
         var markdown = "***\n";
         var (tokens, text) = Tokenize(markdown);
         // The thematic break's line characters are decoration; its line ending is block
-        // separation and is emitted as a Text("\n") token (contract R1/R2).
+        // separation and is emitted as a Text("\n") token.
         Assert.Equal(2, tokens.Count);
         Assert.Equal(MarkdownTokenType.HorizontalRule, tokens[0].TokenType);
         Assert.Equal("***", tokens[0].Value);
@@ -614,7 +614,7 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "---\r\n";
         var (tokens, text) = Tokenize(markdown);
-        // The thematic break's line ending is separation (contract R2); CRLF normalizes to
+        // The thematic break's line ending is separation; CRLF normalizes to
         // a single \n in the stream.
         Assert.Equal(2, tokens.Count);
         Assert.Equal(MarkdownTokenType.HorizontalRule, tokens[0].TokenType);
@@ -629,7 +629,7 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "***\r\n";
         var (tokens, text) = Tokenize(markdown);
-        // The thematic break's line ending is separation (contract R2); CRLF normalizes to
+        // The thematic break's line ending is separation; CRLF normalizes to
         // a single \n in the stream.
         Assert.Equal(2, tokens.Count);
         Assert.Equal(MarkdownTokenType.HorizontalRule, tokens[0].TokenType);
@@ -906,7 +906,7 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "::: outer\n::: inner\nx\n:::\ny\n:::";
         var (tokens, text) = Tokenize(markdown);
-        // Nesting: every line ending is separation (contract R2) - both opening fences',
+        // Nesting: every line ending is separation - both opening fences',
         // the content lines', the inner closing fence's (owned by the outer sub-document)
         // and the outer closing fence's ending is absent (end of stream).
         Assert.Equal(13, tokens.Count);
@@ -1041,7 +1041,7 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
         var markdown = "::: note\r\nhello\r\n:::\r\nafter";
         var (tokens, text) = Tokenize(markdown);
         // CRLF input: the token stream is the same as for LF - CRLF normalizes to a single
-        // \n (contract R2) - and the faithful text (the captured stream) is untouched.
+        // \n - and the faithful text (the captured stream) is untouched.
         Assert.Equal(10, tokens.Count);
         Assert.Equal(MarkdownTokenType.CustomContainer, tokens[0].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
@@ -1131,8 +1131,8 @@ More text.";
         var markdown = "- Item 1\n- Item 2\n- Item 3";
 
         var (tokens, text) = Tokenize(markdown);
-        // Each item's closing line break is emitted by the item sub-document (contract
-        // R2): a Text("\n") separator between items. The last item's line has no ending
+        // Each item's closing line break is emitted by the item sub-document: a
+        // Text("\n") separator between items. The last item's line has no ending
         // here, so the stream ends at ListEnd.
         // Stream: ListStart, [item, PStart, text, text, PEnd] x3 with separators between,
         // ListEnd = 19 tokens.
@@ -1619,8 +1619,8 @@ Visit [Google](https://google.com) for more.";
         Assert.Equal("second", tokens[4].Value);
         Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[5].TokenType);
         // The definition ends at the blank line: its sub-document flushes the definition's
-        // closing newline, and the blank line's own newline is emitted by the parent
-        // (contract R2/R4 - a container boundary never eats a newline).
+        // closing newline, and the blank line's own newline is emitted by the parent - a
+        // container boundary never eats a newline.
         Assert.Equal(MarkdownTokenType.Text, tokens[6].TokenType);
         Assert.Equal("\n", tokens[6].Value); // the definition's closing newline
         Assert.Equal(MarkdownTokenType.Text, tokens[7].TokenType);

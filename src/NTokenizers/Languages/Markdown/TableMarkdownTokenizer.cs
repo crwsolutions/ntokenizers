@@ -79,9 +79,9 @@ internal class TableMarkdownTokenizer : BaseMarkdownTokenizer
     /// <summary>
     /// Consumes this row's line ending and reports whether the table continues on the next
     /// line. The line ending <em>between</em> two rows is table structure - the row grid owns
-    /// it and it stays out of the stream (contract R5/D2b). The table's <em>last</em> line
-    /// ending is block separation: when no row follows, it is left untouched in the stream
-    /// for the tokenizer that owns the line, which emits it (contract R2).
+    /// it and it stays out of the stream. The table's <em>last</em> line ending is block
+    /// separation: when no row follows, it is left untouched in the stream for the tokenizer
+    /// that owns the line, which emits it.
     ///
     /// Inside a quote every continuation line starts with this level's marker chain (per
     /// marker: up to three columns of spaces or tabs, <c>&gt;</c>, an optional single space -

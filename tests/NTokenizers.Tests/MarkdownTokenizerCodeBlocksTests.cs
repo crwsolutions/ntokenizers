@@ -365,7 +365,7 @@ public class MarkdownTokenizerCodeBlocksTests : MarkdownTokenizerTestBase
         var markdown = "> foo\n~~~";
         var (tokens, text) = Tokenize(markdown);
         // The code fence line ends the quote. The quoted line's ending is the quote
-        // sub-document's last token (contract R2/R4), landing between the quote content
+        // sub-document's last token, landing between the quote content
         // and the fence; the fence's own lines have no separators here (its ending is
         // section-internal, and its line has no ending at end of stream).
         Assert.Equal(6, tokens.Count);

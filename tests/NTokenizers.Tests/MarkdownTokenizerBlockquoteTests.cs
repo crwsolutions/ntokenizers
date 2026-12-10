@@ -172,9 +172,8 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     }
 
     // Decision table, row 2 (blank line, no prefix): closes the quote. The blank line is
-    // left untouched and the outer tokenizer parses and emits it (contract R2/R4 - a
-    // container boundary never eats a newline); the next quoted line opens a new
-    // blockquote.
+    // left untouched and the outer tokenizer parses and emits it - a container boundary
+    // never eats a newline; the next quoted line opens a new blockquote.
 
     [Fact]
     public void TestBlankLineClosesQuoteAndNextLineReopens()
@@ -196,7 +195,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     }
 
     // Decision table, row 2 (blank line, no prefix): closes the quote; the blank line is
-    // left untouched and the outer tokenizer parses and emits it (contract R2/R4). The
+    // left untouched and the outer tokenizer parses and emits it. The
     // following plain line belongs to the outer scope.
 
     [Fact]
@@ -244,7 +243,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         var markdown = "> foo\n- bar";
         var (tokens, text, _) = Tokenize(markdown);
         // The list marker line ends the quote. The quoted line's ending is the quote
-        // sub-document's last token (contract R2/R4), landing between the quote's content
+        // sub-document's last token, landing between the quote's content
         // and the list.
         Assert.Equal(11, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
@@ -269,7 +268,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         var markdown = "> foo\n# bar";
         var (tokens, text, _) = Tokenize(markdown);
         // The heading line ends the quote. The quoted line's ending is the quote
-        // sub-document's last token (contract R2/R4); the heading's own line has no ending
+        // sub-document's last token; the heading's own line has no ending
         // at end of stream.
         Assert.Equal(7, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
@@ -290,7 +289,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         var markdown = "> foo\n```";
         var (tokens, text, _) = Tokenize(markdown);
         // The code fence line ends the quote. The quoted line's ending is the quote
-        // sub-document's last token (contract R2/R4); the fence's own lines carry no
+        // sub-document's last token; the fence's own lines carry no
         // separators here (its ending is section-internal, its line has no ending at end
         // of stream).
         Assert.Equal(6, tokens.Count);
@@ -311,7 +310,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
         var markdown = "> foo\n---";
         var (tokens, text, _) = Tokenize(markdown);
         // The thematic break line ends the quote. The quoted line's ending is the quote
-        // sub-document's last token (contract R2/R4); the break's own line has no ending
+        // sub-document's last token; the break's own line has no ending
         // at end of stream.
         Assert.Equal(6, tokens.Count);
         AssertToken(tokens[0], MarkdownTokenType.Blockquote, string.Empty);
@@ -728,7 +727,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
     // streamed through the CodeBlock's CssCodeBlockMetadata handler; the '>' markers on the
     // fence content lines are stripped by the FilteredBlockquoteReader. The closing fence's
     // line ending and the blank line that follow it are block separation and both are
-    // emitted (contract R2/R4); the trailing "A" opens and closes a paragraph.
+    // emitted; the trailing "A" opens and closes a paragraph.
     [Fact]
     public void TestCodeFenceInQuoteFollowedByParagraph()
     {
@@ -752,8 +751,7 @@ public class MarkdownTokenizerBlockquoteTests : MarkdownTokenizerTestBase
 
         // [2] The closing fence's line ending and [3] the blank line that separates the
         // fence from the trailing paragraph: both are block separation and both are emitted
-        // (contract R2/R4). The fence's own opening-fence and last-content-line endings are
-        // section-internal (R5).
+        // The fence's own opening-fence and last-content-line endings are section-internal.
 
         // [4] The trailing paragraph starts.
         AssertToken(tokens[4], MarkdownTokenType.ParagraphBlockStart, string.Empty);
