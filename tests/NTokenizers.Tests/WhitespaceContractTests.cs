@@ -65,9 +65,6 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
     // - list inside a container, footnote definition inside a container, with no blank line:
     //   the unindented closing ":::" line lazy-continues the open paragraph (CommonMark lazy
     //   continuation), so there is no container-close boundary.
-    // - fenced code / indented code / table / container inside a footnote definition: these
-    //   combinations mis-parse today (the definition's content reader mangles the constructs);
-    //   the mis-parse is a separate defect, tracked apart from the whitespace contract.
     // ---------------------------------------------------------------------
     public static TheoryData<string, string, string[]> SeparatorMatrixData { get; } = new()
     {
@@ -240,6 +237,26 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
         { "fn/quote/2blanks", "[^a]: > q\n\n\ntext after", ["\n", "\n", "\n"] },
         { "fn/list/1blank", "[^a]: - a\n\ntext after", ["\n", "\n"] },
         { "fn/list/2blanks", "[^a]: - a\n\n\ntext after", ["\n", "\n", "\n"] },
+
+        // Fenced code, table and container inside the definition: the sub-document parses them
+        // exactly as it parses the same lines at top level, so the sequences match the top-level
+        // rows above (fence R5, table D2b, container's three separations).
+        { "fn/fence/0blank", "[^a]: ```\ncode\n```\ntext after", ["\n"] },
+        { "fn/fence/1blank", "[^a]: ```\ncode\n```\n\ntext after", ["\n", "\n"] },
+        { "fn/fence/2blanks", "[^a]: ```\ncode\n```\n\n\ntext after", ["\n", "\n", "\n"] },
+        { "fn/table/0blank", "[^a]: | a |\n| - |\n| 1 |\ntext after", ["\n"] },
+        { "fn/table/1blank", "[^a]: | a |\n| - |\n| 1 |\n\ntext after", ["\n", "\n"] },
+        { "fn/table/2blanks", "[^a]: | a |\n| - |\n| 1 |\n\n\ntext after", ["\n", "\n", "\n"] },
+        { "fn/container/0blank", "[^a]: ::: note\ninside\n:::\ntext after", ["\n", "\n", "\n"] },
+        { "fn/container/1blank", "[^a]: ::: note\ninside\n:::\n\ntext after", ["\n", "\n", "\n", "\n"] },
+        { "fn/container/2blanks", "[^a]: ::: note\ninside\n:::\n\n\ntext after", ["\n", "\n", "\n", "\n", "\n"] },
+
+        // Indented code cannot start on the definition's own line, so the block goes on the
+        // definition's next line and the definition's own line ending is one separation more
+        // than the top-level row (D3a still applies to the code block itself).
+        { "fn/indent/0blank", "[^a]:\n    code\ntext after", ["\n", "\n"] },
+        { "fn/indent/1blank", "[^a]:\n    code\n\ntext after", ["\n", "\n", "\n"] },
+        { "fn/indent/2blanks", "[^a]:\n    code\n\n\ntext after", ["\n", "\n", "\n", "\n"] },
     };
 
     [Theory]
@@ -325,6 +342,28 @@ public class WhitespaceContractTests : MarkdownTokenizerTestBase
 
         Assert.Equal(MarkdownTokenType.Text, tokens[^1].TokenType);
         Assert.Equal(Nl, tokens[^1].Value);
+    }
+
+    [Fact]
+    public void FootnoteDefinitionContent_BlockConstructsKeepTheirOwnType()
+    {
+        // The definition hands its continuation lines to the sub-document unmodified, so the
+        // blocks inside it parse as those blocks: not as mangled text, and not folded into the
+        // definition's own paragraph.
+        var (tokens, _, _) = MarkdownTokenizerTestBase.Tokenize("[^a]: ```\ncode\n```\n");
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.CodeBlock);
+
+        (tokens, _, _) = MarkdownTokenizerTestBase.Tokenize("[^a]: | a |\n| - |\n| 1 |\n");
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.Table);
+        Assert.Equal(2, tokens.Count(t => t.TokenType == MarkdownTokenType.TableRow));
+
+        (tokens, _, _) = MarkdownTokenizerTestBase.Tokenize("[^a]: ::: note\ninside\n:::\n");
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.CustomContainer);
+
+        // Indented code needs a block that ends first: on the definition's own line the indent
+        // would be the definition's content start, and a blank line there ends the definition.
+        (tokens, _, _) = MarkdownTokenizerTestBase.Tokenize("[^a]: # H\n    code\n");
+        Assert.Contains(tokens, t => t.TokenType == MarkdownTokenType.IndentedCodeBlock);
     }
 
     [Fact]
