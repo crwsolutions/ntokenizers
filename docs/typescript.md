@@ -86,12 +86,16 @@ foreach (var token in tokens)
 
 ```csharp
 using NTokenizers.Typescript;
+using System.IO;
 using System.Text;
 
 string tsCode = "const x = 42;";
-var processedString = await TypescriptTokenizer.Create().ParseAsync(tsCode, token =>
+using var stream = new MemoryStream(Encoding.UTF8.GetBytes(tsCode));
+var processed = new StringBuilder();
+
+await TypescriptTokenizer.Create().ParseAsync(stream, token =>
 {
-    return token.TokenType switch
+    processed.Append(token.TokenType switch
     {
         TypescriptTokenType.Keyword => $"[blue]{token.Value}[/]",
         TypescriptTokenType.Identifier => $"[cyan]{token.Value}[/]",
@@ -100,9 +104,11 @@ var processedString = await TypescriptTokenizer.Create().ParseAsync(tsCode, toke
         TypescriptTokenType.Operator => $"[yellow]{token.Value}[/]",
         TypescriptTokenType.Comment => $"[grey]{token.Value}[/]",
         _ => token.Value
-    };
+    });
+    return Task.CompletedTask;
 });
-Console.WriteLine(processedString);
+
+Console.WriteLine(processed.ToString());
 ```
 
 ## Token Types

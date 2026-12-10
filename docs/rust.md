@@ -40,7 +40,7 @@ The Rust tokenizer provides streaming, character-by-character parsing of Rust so
 using NTokenizers.Rust;
 
 var tokenizer = RustTokenizer.Create();
-var tokens = await tokenizer.Parse(code);
+var tokens = tokenizer.Parse(code);
 
 foreach (var token in tokens)
 {
@@ -64,7 +64,7 @@ foreach (var token in tokens)
 using NTokenizers.Markdown;
 
 var tokenizer = MarkdownTokenizer.Create();
-var tokens = await tokenizer.Parse(markdownWithRustCode);
+var tokens = tokenizer.Parse(markdownWithRustCode);
 ```
 
 The Rust tokenizer is automatically used for code blocks marked with `rust` or `rs`.

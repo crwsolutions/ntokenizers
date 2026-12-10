@@ -93,12 +93,16 @@ foreach (var token in tokens)
 
 ```csharp
 using NTokenizers.Xml;
+using System.IO;
 using System.Text;
 
 string xmlCode = "<user id=\"123\"><name>Laura</name></user>";
-var processedString = await XmlTokenizer.Create().ParseAsync(xmlCode, token =>
+using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xmlCode));
+var processed = new StringBuilder();
+
+await XmlTokenizer.Create().ParseAsync(stream, token =>
 {
-    return token.TokenType switch
+    processed.Append(token.TokenType switch
     {
         XmlTokenType.ElementName => $"[blue]{token.Value}[/]",
         XmlTokenType.AttributeName => $"[cyan]{token.Value}[/]",
@@ -106,9 +110,11 @@ var processedString = await XmlTokenizer.Create().ParseAsync(xmlCode, token =>
         XmlTokenType.Text => $"[white]{token.Value}[/]",
         XmlTokenType.Comment => $"[grey]{token.Value}[/]",
         _ => token.Value
-    };
+    });
+    return Task.CompletedTask;
 });
-Console.WriteLine(processedString);
+
+Console.WriteLine(processed.ToString());
 ```
 
 ## Token Types

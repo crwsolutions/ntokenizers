@@ -56,7 +56,7 @@ var tokens = tokenizer.Parse(code);
 using NTokenizers.Markdown;
 
 var tokenizer = MarkdownTokenizer.Create();
-var tokens = await tokenizer.Parse(markdownWithGoCode);
+var tokens = tokenizer.Parse(markdownWithGoCode);
 ```
 
 The Go tokenizer is automatically used for code blocks marked with `go` or `golang`.

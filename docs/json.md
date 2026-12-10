@@ -93,12 +93,16 @@ foreach (var token in tokens)
 
 ```csharp
 using NTokenizers.Json;
+using System.IO;
 using System.Text;
 
 string jsonCode = """{"name":"Laura","active":true}""";
-var processedString = await JsonTokenizer.Create().ParseAsync(jsonCode, token =>
+using var stream = new MemoryStream(Encoding.UTF8.GetBytes(jsonCode));
+var processed = new StringBuilder();
+
+await JsonTokenizer.Create().ParseAsync(stream, token =>
 {
-    return token.TokenType switch
+    processed.Append(token.TokenType switch
     {
         JsonTokenType.StartObject => $"[yellow]{token.Value}[/]",
         JsonTokenType.EndObject => $"[yellow]{token.Value}[/]",
@@ -109,9 +113,11 @@ var processedString = await JsonTokenizer.Create().ParseAsync(jsonCode, token =>
         JsonTokenType.False => $"[orange1]{token.Value}[/]",
         JsonTokenType.Null => $"[grey]{token.Value}[/]",
         _ => token.Value
-    };
+    });
+    return Task.CompletedTask;
 });
-Console.WriteLine(processedString);
+
+Console.WriteLine(processed.ToString());
 ```
 
 ## Token Types

@@ -56,7 +56,7 @@ var tokens = tokenizer.Parse(code);
 using NTokenizers.Markdown;
 
 var tokenizer = MarkdownTokenizer.Create();
-var tokens = await tokenizer.Parse(markdownWithKotlinCode);
+var tokens = tokenizer.Parse(markdownWithKotlinCode);
 ```
 
 The Kotlin tokenizer is automatically used for code blocks marked with `kotlin` or `kt`.

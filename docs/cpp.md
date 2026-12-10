@@ -36,7 +36,7 @@ The C++ tokenizer provides streaming, character-by-character parsing of C++ sour
 using NTokenizers.Cpp;
 
 var tokenizer = CppTokenizer.Create();
-var tokens = await tokenizer.Parse(code);
+var tokens = tokenizer.Parse(code);
 
 foreach (var token in tokens)
 {
@@ -60,7 +60,7 @@ foreach (var token in tokens)
 using NTokenizers.Markdown;
 
 var tokenizer = MarkdownTokenizer.Create();
-var tokens = await tokenizer.Parse(markdownWithCppCode);
+var tokens = tokenizer.Parse(markdownWithCppCode);
 ```
 
 The C++ tokenizer is automatically used for code blocks marked with `cpp` or `c++`.

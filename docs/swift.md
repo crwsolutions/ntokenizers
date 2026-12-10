@@ -56,7 +56,7 @@ var tokens = tokenizer.Parse(code);
 using NTokenizers.Markdown;
 
 var tokenizer = MarkdownTokenizer.Create();
-var tokens = await tokenizer.Parse(markdownWithSwiftCode);
+var tokens = tokenizer.Parse(markdownWithSwiftCode);
 ```
 
 The Swift tokenizer is automatically used for code blocks marked with `swift`.

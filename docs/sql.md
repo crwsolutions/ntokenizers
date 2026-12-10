@@ -86,12 +86,16 @@ foreach (var token in tokens)
 
 ```csharp
 using NTokenizers.Sql;
+using System.IO;
 using System.Text;
 
 string sqlCode = "SELECT COUNT(*) FROM users;";
-var processedString = await SqlTokenizer.Create().ParseAsync(sqlCode, token =>
+using var stream = new MemoryStream(Encoding.UTF8.GetBytes(sqlCode));
+var processed = new StringBuilder();
+
+await SqlTokenizer.Create().ParseAsync(stream, token =>
 {
-    return token.TokenType switch
+    processed.Append(token.TokenType switch
     {
         SqlTokenType.Keyword => $"[blue]{token.Value}[/]",
         SqlTokenType.Identifier => $"[cyan]{token.Value}[/]",
@@ -100,9 +104,11 @@ var processedString = await SqlTokenizer.Create().ParseAsync(sqlCode, token =>
         SqlTokenType.Operator => $"[yellow]{token.Value}[/]",
         SqlTokenType.Comment => $"[grey]{token.Value}[/]",
         _ => token.Value
-    };
+    });
+    return Task.CompletedTask;
 });
-Console.WriteLine(processedString);
+
+Console.WriteLine(processed.ToString());
 ```
 
 ## Token Types
