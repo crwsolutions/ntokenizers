@@ -507,7 +507,7 @@ name: Bob
     {
         var tokens = new List<YamlToken>();
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(input));
-        var result = YamlTokenizer.Create().Parse(stream, async t => tokens.Add(t));
+        var result = YamlTokenizer.Create().ParseAndReturnSource(stream, async t => tokens.Add(t));
 
         return (tokens, result);
     }

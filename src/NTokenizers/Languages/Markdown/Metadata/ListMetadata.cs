@@ -1,4 +1,3 @@
-using System.Text;
 using NTokenizers.Core;
 
 namespace NTokenizers.Markdown.Metadata;
@@ -10,10 +9,9 @@ namespace NTokenizers.Markdown.Metadata;
 /// </summary>
 /// <param name="IsOrdered">True when the list is ordered; false for an unordered list.</param>
 /// <param name="reader">The section reader (unused: list items are not sub-parsed).</param>
-/// <param name="capture">The capture builder (unused: list items are not sub-parsed).</param>
 /// <param name="lookahead">The lookahead queue (unused: list items are not sub-parsed).</param>
-public sealed class ListMetadata(bool IsOrdered, TextReader reader, StringBuilder capture, Queue<char> lookahead)
-    : InlineMetadata<MarkdownToken>(reader, capture, lookahead)
+public sealed class ListMetadata(bool IsOrdered, TextReader reader, Queue<char> lookahead)
+    : InlineMetadata<MarkdownToken>(reader, lookahead)
 {
     /// <summary>
     /// Gets a value indicating whether the list is ordered.

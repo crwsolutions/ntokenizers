@@ -84,12 +84,16 @@ foreach (var token in tokens)
 
 ```csharp
 using NTokenizers.CSharp;
+using System.IO;
 using System.Text;
 
 string csharpCode = "int x = 42;";
-var processedString = await CSharpTokenizer.Create().ParseAsync(csharpCode, token =>
+using var stream = new MemoryStream(Encoding.UTF8.GetBytes(csharpCode));
+var processed = new StringBuilder();
+
+await CSharpTokenizer.Create().ParseAsync(stream, token =>
 {
-    return token.TokenType switch
+    processed.Append(token.TokenType switch
     {
         CSharpTokenType.Keyword => $"[blue]{token.Value}[/]",
         CSharpTokenType.Identifier => $"[cyan]{token.Value}[/]",
@@ -99,9 +103,11 @@ var processedString = await CSharpTokenizer.Create().ParseAsync(csharpCode, toke
         CSharpTokenType.Comment => $"[grey]{token.Value}[/]",
         CSharpTokenType.Whitespace => $"[grey]{token.Value}[/]",
         _ => token.Value
-    };
+    });
+    return Task.CompletedTask;
 });
-Console.WriteLine(processedString);
+
+Console.WriteLine(processed.ToString());
 ```
 
 ## Token Types

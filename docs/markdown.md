@@ -305,21 +305,27 @@ foreach (var token in tokens)
 
 ```csharp
 using NTokenizers.Markdown;
+using System.IO;
 using System.Text;
 
 string markdownCode = "This is **bold** and *italic*.";
-var processedString = await MarkdownTokenizer.Create().ParseAsync(markdownCode, token =>
+using var stream = new MemoryStream(Encoding.UTF8.GetBytes(markdownCode));
+var processed = new StringBuilder();
+
+await MarkdownTokenizer.Create().ParseAsync(stream, token =>
 {
-    return token.TokenType switch
+    processed.Append(token.TokenType switch
     {
         MarkdownTokenType.Bold => $"<b>{token.Value}</b>",
         MarkdownTokenType.Italic => $"<i>{token.Value}</i>",
         MarkdownTokenType.Heading => $"<h1>{token.Value}</h1>",
         MarkdownTokenType.Link => $"<a>{token.Value}</a>",
         _ => token.Value
-    };
+    });
+    return Task.CompletedTask;
 });
-Console.WriteLine(processedString);
+
+Console.WriteLine(processed.ToString());
 ```
 
 ## Token Types

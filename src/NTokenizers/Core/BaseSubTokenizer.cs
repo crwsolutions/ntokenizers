@@ -1,4 +1,3 @@
-using System.Text;
 using NTokenizers.Extensions;
 
 namespace NTokenizers.Core;
@@ -16,64 +15,72 @@ public abstract class BaseSubTokenizer<TToken> : BaseTokenizer<TToken> where TTo
 
     /// <summary>
     /// Parses the input text reader and awaits the onToken handler for each token found,
-    /// stopping when the specified delimiter is encountered.
+    /// stopping when the specified delimiter is encountered. The consumed source is not
+    /// recorded; the ParseAndReturnSourceAsync overload returns it when the caller needs it.
     /// </summary>
     /// <param name="reader">The text reader to parse.</param>
     /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
     /// <param name="onToken">The function to await for each token found.</param>
-    public async Task<string> ParseAsync(TextReader reader, string? stopDelimiter, Func<TToken, Task> onToken)
+    public async Task ParseAsync(TextReader reader, string? stopDelimiter, Func<TToken, Task> onToken)
     {
         SetDelimiter(stopDelimiter);
-        return await ParseAsync(reader, new StringBuilder(), _lookaheadBuffer, onToken);
+        await ParseAsync(reader, _lookaheadBuffer, onToken);
     }
 
     /// <summary>
     /// Parses the input text reader and awaits the onToken handler for each token found,
-    /// stopping when the specified delimiter is encountered.
+    /// stopping when the specified delimiter is encountered, recording every character read
+    /// and returning the consumed input as a string.
+    /// </summary>
+    /// <param name="reader">The text reader to parse.</param>
+    /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    /// <returns>The consumed input as string</returns>
+    public async Task<string> ParseAndReturnSourceAsync(TextReader reader, string? stopDelimiter, Func<TToken, Task> onToken)
+    {
+        var proxy = new ProxyReader(reader);
+        SetDelimiter(stopDelimiter);
+        await ParseAsync(proxy, _lookaheadBuffer, onToken);
+        return proxy.CapturedText;
+    }
+
+    /// <summary>
+    /// Parses the input text reader and awaits the onToken handler for each token found,
+    /// stopping when the specified delimiter is encountered. The consumed source is not
+    /// recorded; the ParseAndReturnSourceAsync overload returns it when the caller needs it.
     /// </summary>
     /// <param name="reader">The text reader to parse.</param>
     /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <param name="onToken">The function to await for each token found.</param>
-    public async Task<string> ParseAsync(TextReader reader, string? stopDelimiter, CancellationToken cancellationToken, Func<TToken, Task> onToken)
+    public async Task ParseAsync(TextReader reader, string? stopDelimiter, CancellationToken cancellationToken, Func<TToken, Task> onToken)
     {
         SetDelimiter(stopDelimiter);
-        return await ParseAsync(reader, new StringBuilder(), _lookaheadBuffer, cancellationToken, onToken);
+        await ParseAsync(reader, _lookaheadBuffer, cancellationToken, onToken);
     }
 
     /// <summary>
     /// Parses the input text reader and awaits the onToken handler for each token found,
-    /// stopping when the specified delimiter is encountered.
+    /// stopping when the specified delimiter is encountered, recording every character read
+    /// and returning the consumed input as a string.
     /// </summary>
     /// <param name="reader">The text reader to parse.</param>
-    /// <param name="stringBuilder">Stringbuilder that captures all characters from the stream</param>
-    /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
-    /// <param name="onToken">The function to await for each token found.</param>
-    public async Task ParseAsync(TextReader reader, StringBuilder stringBuilder, string? stopDelimiter, Func<TToken, Task> onToken)
-    {
-        SetDelimiter(stopDelimiter);
-        await ParseAsync(reader, stringBuilder, _lookaheadBuffer, onToken);
-    }
-
-    internal async Task<string> ParseAsync(TextReader reader, StringBuilder stringBuilder, Queue<char> lookaheadBuffer, string? stopDelimiter, CancellationToken ct, Func<TToken, Task> onToken)
-    {
-        SetDelimiter(stopDelimiter);
-        return await ParseAsync(reader, stringBuilder, lookaheadBuffer, ct, onToken);
-    }
-
-    /// <summary>
-    /// Parses the input text reader and awaits the onToken handler for each token found,
-    /// stopping when the specified delimiter is encountered.
-    /// </summary>
-    /// <param name="reader">The text reader to parse.</param>
-    /// <param name="stringBuilder">Stringbuilder that captures all characters from the stream</param>
     /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <param name="onToken">The function to await for each token found.</param>
-    public async Task ParseAsync(TextReader reader, StringBuilder stringBuilder, string? stopDelimiter, CancellationToken cancellationToken, Func<TToken, Task> onToken)
+    /// <returns>The consumed input as string</returns>
+    public async Task<string> ParseAndReturnSourceAsync(TextReader reader, string? stopDelimiter, CancellationToken cancellationToken, Func<TToken, Task> onToken)
+    {
+        var proxy = new ProxyReader(reader);
+        SetDelimiter(stopDelimiter);
+        await ParseAsync(proxy, _lookaheadBuffer, cancellationToken, onToken);
+        return proxy.CapturedText;
+    }
+
+    internal async Task ParseAsync(TextReader reader, Queue<char> lookaheadBuffer, string? stopDelimiter, CancellationToken ct, Func<TToken, Task> onToken)
     {
         SetDelimiter(stopDelimiter);
-        await ParseAsync(reader, stringBuilder, _lookaheadBuffer, cancellationToken, onToken);
+        await ParseAsync(reader, lookaheadBuffer, ct, onToken);
     }
 
     /// <summary>

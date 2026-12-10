@@ -170,7 +170,7 @@ public class MarkdownToHtmlTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(RoundTripInput));
         using var writer = new StringWriter();
 
-        var consumed = await MarkdownConverter.WriteHtmlAsync(stream, writer);
+        var consumed = await MarkdownConverter.WriteHtmlAndReturnSourceAsync(stream, writer);
 
         Assert.Equal(RoundTripInput, consumed);
     }
@@ -181,7 +181,7 @@ public class MarkdownToHtmlTests
         using var reader = new StringReader(RoundTripInput);
         using var writer = new StringWriter();
 
-        var consumed = await MarkdownConverter.WriteHtmlAsync(reader, writer);
+        var consumed = await MarkdownConverter.WriteHtmlAndReturnSourceAsync(reader, writer);
 
         Assert.Equal(RoundTripInput, consumed);
     }
@@ -192,7 +192,7 @@ public class MarkdownToHtmlTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(RoundTripInput));
         using var writer = new StringWriter();
 
-        var consumed = await MarkdownConverter.WriteHtmlDocumentAsync(stream, writer);
+        var consumed = await MarkdownConverter.WriteHtmlDocumentAndReturnSourceAsync(stream, writer);
 
         Assert.Equal(RoundTripInput, consumed);
     }
@@ -203,7 +203,7 @@ public class MarkdownToHtmlTests
         using var reader = new StringReader(RoundTripInput);
         using var writer = new StringWriter();
 
-        var consumed = await MarkdownConverter.WriteHtmlDocumentAsync(reader, writer);
+        var consumed = await MarkdownConverter.WriteHtmlDocumentAndReturnSourceAsync(reader, writer);
 
         Assert.Equal(RoundTripInput, consumed);
     }

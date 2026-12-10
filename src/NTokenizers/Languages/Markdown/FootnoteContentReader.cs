@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace NTokenizers.Markdown;
 
 /// <summary>
@@ -19,7 +17,6 @@ namespace NTokenizers.Markdown;
 internal sealed class FootnoteContentReader : TextReader
 {
     private readonly TextReader _inner;
-    private readonly StringBuilder _faithful;
     private readonly int _blockquoteDepth;
 
     // Characters scanned for classification but not yet released: an ending line's
@@ -33,10 +30,9 @@ internal sealed class FootnoteContentReader : TextReader
     private bool _afterCarriageReturn;
     private bool _scopeEnded;
 
-    internal FootnoteContentReader(TextReader inner, StringBuilder faithful, int blockquoteDepth = 0)
+    internal FootnoteContentReader(TextReader inner, int blockquoteDepth = 0)
     {
         _inner = inner;
-        _faithful = faithful;
         _blockquoteDepth = blockquoteDepth;
         _lineStart = true;
     }
@@ -89,7 +85,6 @@ internal sealed class FootnoteContentReader : TextReader
     {
         foreach (char c in _handoff)
         {
-            _faithful.Append(c);
             destination.Enqueue(c);
         }
         _handoff.Clear();
@@ -106,9 +101,7 @@ internal sealed class FootnoteContentReader : TextReader
         // the break that closes an open paragraph before the next construct.
         while (_pushback.Count > 0)
         {
-            char c = _pushback.Dequeue();
-            _faithful.Append(c);
-            destination.Enqueue(c);
+            destination.Enqueue(_pushback.Dequeue());
         }
     }
 
@@ -287,9 +280,8 @@ internal sealed class FootnoteContentReader : TextReader
             // A list marker after the line's leading whitespace is definition content at
             // any indentation (the definition's content has no content offset, so a marker
             // line is never indented code): the marker's leading whitespace is decoration,
-            // like a list item's content offset, and is recorded in the faithful text
-            // instead of the token stream, so the sub-document sees the marker at its line
-            // start and opens the list.
+            // like a list item's content offset, and is dropped from the token stream, so
+            // the sub-document sees the marker at its line start and opens the list.
             int markerStart = 0;
             while (markerStart < characters.Count && (characters[markerStart] == ' ' || characters[markerStart] == '\t'))
             {
@@ -318,12 +310,8 @@ internal sealed class FootnoteContentReader : TextReader
             if (isListMarker)
             {
                 // The marker's leading whitespace is decoration (like a list item's content
-                // offset): it is recorded in the faithful text, and the sub-document sees the
-                // marker at its line start.
-                foreach (char c in characters.GetRange(0, markerStart))
-                {
-                    _faithful.Append(c);
-                }
+                // offset): it is dropped from the token stream, and the sub-document sees
+                // the marker at its line start.
                 characters = characters.GetRange(markerStart, characters.Count - markerStart);
             }
 
@@ -382,8 +370,7 @@ internal sealed class FootnoteContentReader : TextReader
 
     // Ends the definition's scope. The blank lines and the ending line are handed back to
     // the parent tokenizer as their ORIGINAL source lines (quote prefix included), so the
-    // parent's own line-start grammar decides their fate; Handoff records them in the
-    // faithful text.
+    // parent's own line-start grammar decides their fate.
     private void ScopeEnd(List<LineInfo> blankLines, LineInfo? endingLine, List<char>? replayCharacters = null)
     {
         foreach (var blankLine in blankLines)
@@ -397,14 +384,9 @@ internal sealed class FootnoteContentReader : TextReader
             if (replayCharacters != null)
             {
                 // The ending line is replayed from the source: the parent re-parses it as a
-                // line start. The stripped prefix stays faithful-text decoration.
-                foreach (char c in endingLine.Prefix)
-                {
-                    _faithful.Append(c);
-                }
+                // line start. The stripped prefix stays decoration.
                 foreach (char c in replayCharacters)
                 {
-                    _faithful.Append(c);
                     _sourceReplay.Enqueue(c);
                 }
             }
@@ -428,14 +410,10 @@ internal sealed class FootnoteContentReader : TextReader
     }
 
     // Queues a content line for the sub-document: the stripped quote prefix is quote
-    // decoration recorded in the faithful text (the line is not handed back). The line's
-    // characters go through unstripped: the definition's content has no content offset.
+    // decoration (the line is not handed back). The line's characters go through
+    // unstripped: the definition's content has no content offset.
     private void QueueStrippedLine(LineInfo line)
     {
-        foreach (char c in line.Prefix)
-        {
-            _faithful.Append(c);
-        }
         foreach (char c in line.Characters)
         {
             _ready.Enqueue(c);

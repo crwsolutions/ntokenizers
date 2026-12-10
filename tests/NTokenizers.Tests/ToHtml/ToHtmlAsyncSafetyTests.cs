@@ -66,7 +66,7 @@ public class ToHtmlAsyncSafetyTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(RichMarkdown));
         using var writer = new SyncGuardedTextWriter();
 
-        var markdown = await MarkdownConverter.WriteHtmlAsync(stream, writer);
+        var markdown = await MarkdownConverter.WriteHtmlAndReturnSourceAsync(stream, writer);
 
         // The guarded writer throws on any synchronous Write/Flush; reaching this
         // point means the pipeline only used WriteAsync/FlushAsync.
@@ -88,7 +88,7 @@ public class ToHtmlAsyncSafetyTests
         using var stream = new MemoryStream(Array.Empty<byte>());
         using var writer = new SyncGuardedTextWriter();
 
-        var markdown = await MarkdownConverter.WriteHtmlAsync(stream, writer);
+        var markdown = await MarkdownConverter.WriteHtmlAndReturnSourceAsync(stream, writer);
 
         Assert.Equal(MarkdownConverter.ToHtml(string.Empty), markdown);
         Assert.Equal(MarkdownConverter.ToHtml(string.Empty), writer.GetOutput());
@@ -104,7 +104,7 @@ public class ToHtmlAsyncSafetyTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(RichMarkdown));
         using var writer = new SyncGuardedTextWriter();
 
-        var markdown = await MarkdownConverter.WriteHtmlDocumentAsync(stream, writer);
+        var markdown = await MarkdownConverter.WriteHtmlDocumentAndReturnSourceAsync(stream, writer);
 
         Assert.Equal(RichMarkdown, markdown);
 

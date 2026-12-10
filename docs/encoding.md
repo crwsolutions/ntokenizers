@@ -15,9 +15,11 @@ In the context of tokenizers, encoding determines how characters are represented
 The `BaseTokenizer` class offers several methods for handling different encodings:
 
 ```csharp
-public async Task<string> ParseAsync(Stream stream, Encoding encoding, Func<TToken, Task> onToken)
-public string Parse(Stream stream, Encoding encoding, Func<TToken, Task> onToken)
+public async Task ParseAsync(Stream stream, Encoding encoding, Func<TToken, Task> onToken)
+public void Parse(Stream stream, Encoding encoding, Func<TToken, Task> onToken)
 ```
+
+The `ParseAndReturnSourceAsync`/`ParseAndReturnSource` overloads take the same arguments and additionally record every character read, returning the consumed input as a string.
 
 ## Default Encoding Behavior
 
@@ -27,10 +29,10 @@ When no explicit encoding is specified, tokenizers typically default to UTF-8 en
 
 ```csharp
 // Using default UTF-8 encoding
-var tokens = tokenizer.Parse(inputStream, token => { /* handle token */ });
+tokenizer.Parse(inputStream, token => { /* handle token */ });
 
 // Explicitly specifying encoding
-var tokens = tokenizer.Parse(inputStream, Encoding.UTF8, token => { /* handle token */ });
+tokenizer.Parse(inputStream, Encoding.UTF8, token => { /* handle token */ });
 ```
 
 ## Troubleshooting

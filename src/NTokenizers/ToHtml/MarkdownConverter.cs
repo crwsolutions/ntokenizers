@@ -1,4 +1,5 @@
 using System.Text;
+using NTokenizers.Core;
 using NTokenizers.Markdown;
 using NTokenizers.ToHtml.Writers;
 
@@ -53,13 +54,27 @@ public sealed class MarkdownConverter
     /// Converts a Markdown stream to an HTML fragment and writes it directly to the provided writer.
     /// The writer is only written to through <c>WriteAsync</c> and <c>FlushAsync</c>, so it can
     /// safely wrap a stream that disallows synchronous IO, such as a Kestrel response body.
+    /// The consumed source is not recorded; the WriteHtmlAndReturnSourceAsync overload
+    /// returns it when the caller needs it.
     /// </summary>
-    /// <returns>The consumed Markdown source text, as decoded from the stream (with any BOM detected and stripped).</returns>
-    public static async Task<string> WriteHtmlAsync(Stream inputStream, TextWriter writer, CancellationToken ct = default)
+    public static async Task WriteHtmlAsync(Stream inputStream, TextWriter writer, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         using var reader = new StreamReader(inputStream);
-        return await WriteHtmlAsync(reader, writer, ct);
+        await WriteHtmlAsync(reader, writer, ct);
+    }
+
+    /// <summary>
+    /// Converts a Markdown stream to an HTML fragment and writes it directly to the provided
+    /// writer, recording every character read and returning the consumed Markdown source text
+    /// (with any BOM detected and stripped).
+    /// </summary>
+    /// <returns>The consumed Markdown source text, as decoded from the stream.</returns>
+    public static async Task<string> WriteHtmlAndReturnSourceAsync(Stream inputStream, TextWriter writer, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var reader = new StreamReader(inputStream);
+        return await WriteHtmlAndReturnSourceAsync(reader, writer, ct);
     }
 
     /// <summary>
@@ -67,23 +82,42 @@ public sealed class MarkdownConverter
     /// The writer is only written to through <c>WriteAsync</c> and <c>FlushAsync</c> (in token order,
     /// with a single final flush), so it can safely wrap a stream that disallows synchronous IO,
     /// such as a Kestrel response body. A write failure (e.g. the client went away)
-    /// propagates from the awaited token callback and ends the parse.
+    /// propagates from the awaited token callback and ends the parse. The consumed source
+    /// is not recorded; the WriteHtmlAndReturnSourceAsync overload returns it when the
+    /// caller needs it.
     /// </summary>
-    /// <returns>The consumed Markdown source text, exactly as read from the reader.</returns>
-    public static async Task<string> WriteHtmlAsync(TextReader reader, TextWriter writer, CancellationToken ct = default)
+    public static async Task WriteHtmlAsync(TextReader reader, TextWriter writer, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        await WriteHtmlCoreAsync(reader, writer, ct);
+    }
+
+    /// <summary>
+    /// Converts a Markdown text reader to an HTML fragment and writes it directly to the provided
+    /// writer, recording every character read and returning the consumed Markdown source text,
+    /// exactly as read from the reader.
+    /// </summary>
+    /// <returns>The consumed Markdown source text, exactly as read from the reader.</returns>
+    public static async Task<string> WriteHtmlAndReturnSourceAsync(TextReader reader, TextWriter writer, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var proxy = new ProxyReader(reader);
+        await WriteHtmlCoreAsync(proxy, writer, ct);
+        return proxy.CapturedText;
+    }
+
+    private static async Task WriteHtmlCoreAsync(TextReader reader, TextWriter writer, CancellationToken ct)
+    {
         var markdownWriter = new MarkdownHtmlWriter();
 
         // Each token is written to completion before the tokenizer emits the next one,
         // so the output cannot get ahead of the writer.
-        var markdown = await MarkdownTokenizer.Create().ParseAsync(reader, new StringBuilder(), new Queue<char>(), ct, async token =>
+        await MarkdownTokenizer.Create().ParseAsync(reader, new Queue<char>(), ct, async token =>
         {
             await markdownWriter.WriteTokenAsync(token, writer, ct);
         });
 
         await writer.FlushAsync();
-        return markdown;
     }
 
     /// <summary>
@@ -116,22 +150,56 @@ public sealed class MarkdownConverter
 
     /// <summary>
     /// Converts a Markdown stream to a complete HTML document and writes it directly to the provided writer.
+    /// The consumed source is not recorded; the WriteHtmlDocumentAndReturnSourceAsync overload
+    /// returns it when the caller needs it.
     /// </summary>
-    /// <returns>The consumed Markdown source text, as decoded from the stream (with any BOM detected and stripped).</returns>
-    public static async Task<string> WriteHtmlDocumentAsync(Stream inputStream, TextWriter writer, CancellationToken ct = default)
+    public static async Task WriteHtmlDocumentAsync(Stream inputStream, TextWriter writer, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         using var reader = new StreamReader(inputStream);
-        return await WriteHtmlDocumentAsync(reader, writer, ct);
+        await WriteHtmlDocumentAsync(reader, writer, ct);
+    }
+
+    /// <summary>
+    /// Converts a Markdown stream to a complete HTML document and writes it directly to the
+    /// provided writer, recording every character read and returning the consumed Markdown
+    /// source text (with any BOM detected and stripped).
+    /// </summary>
+    /// <returns>The consumed Markdown source text, as decoded from the stream.</returns>
+    public static async Task<string> WriteHtmlDocumentAndReturnSourceAsync(Stream inputStream, TextWriter writer, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var reader = new StreamReader(inputStream);
+        return await WriteHtmlDocumentAndReturnSourceAsync(reader, writer, ct);
     }
 
     /// <summary>
     /// Converts a Markdown text reader to a complete HTML document and writes it directly to the provided writer.
+    /// The consumed source is not recorded; the WriteHtmlDocumentAndReturnSourceAsync overload
+    /// returns it when the caller needs it.
     /// </summary>
-    /// <returns>The consumed Markdown source text, exactly as read from the reader.</returns>
-    public static async Task<string> WriteHtmlDocumentAsync(TextReader reader, TextWriter writer, CancellationToken ct = default)
+    public static async Task WriteHtmlDocumentAsync(TextReader reader, TextWriter writer, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
+        await WriteDocumentCoreAsync(reader, writer, ct);
+    }
+
+    /// <summary>
+    /// Converts a Markdown text reader to a complete HTML document and writes it directly to
+    /// the provided writer, recording every character read and returning the consumed Markdown
+    /// source text, exactly as read from the reader.
+    /// </summary>
+    /// <returns>The consumed Markdown source text, exactly as read from the reader.</returns>
+    public static async Task<string> WriteHtmlDocumentAndReturnSourceAsync(TextReader reader, TextWriter writer, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var proxy = new ProxyReader(reader);
+        await WriteDocumentCoreAsync(proxy, writer, ct);
+        return proxy.CapturedText;
+    }
+
+    private static async Task WriteDocumentCoreAsync(TextReader reader, TextWriter writer, CancellationToken ct)
+    {
         var css = GetCss();
 
         // Write HTML skeleton header
@@ -164,13 +232,11 @@ public sealed class MarkdownConverter
         await writer.WriteLineAsync("<div class=\"markdown-document\">");
 
         // Process markdown through the fragment writer
-        var markdown = await WriteHtmlAsync(reader, writer, ct);
+        await WriteHtmlAsync(reader, writer, ct);
 
         // Close HTML skeleton
         await writer.WriteLineAsync("</div>");
         await writer.WriteLineAsync("</body>");
         await writer.WriteLineAsync("</html>");
-
-        return markdown;
     }
 }

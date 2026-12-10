@@ -1,4 +1,3 @@
-using System.Text;
 using NTokenizers.Core;
 
 namespace NTokenizers.Markdown.Metadata;
@@ -11,10 +10,9 @@ namespace NTokenizers.Markdown.Metadata;
 /// (a full markdown sub-document; inside a blockquote the section reader strips the quote
 /// markers, so the sub-document runs at depth 0).</param>
 /// <param name="reader">The section reader the sub-tokenizer reads from.</param>
-/// <param name="capture">The capture builder that records every character of the stream.</param>
 /// <param name="lookahead">The lookahead queue the sub-tokenizer reads from.</param>
-public abstract class ListMarkerBase(Func<BaseTokenizer<MarkdownToken>> createContentTokenizer, TextReader reader, StringBuilder capture, Queue<char> lookahead)
-    : InlineMetadata<MarkdownToken>(reader, capture, lookahead)
+public abstract class ListMarkerBase(Func<BaseTokenizer<MarkdownToken>> createContentTokenizer, TextReader reader, Queue<char> lookahead)
+    : InlineMetadata<MarkdownToken>(reader, lookahead)
 {
     private readonly Func<BaseTokenizer<MarkdownToken>> _createContentTokenizer = createContentTokenizer;
 
@@ -25,5 +23,5 @@ public abstract class ListMarkerBase(Func<BaseTokenizer<MarkdownToken>> createCo
     public abstract char Marker { get; }
 
     internal override Task RunInlinesAsync(Func<MarkdownToken, Task> onToken, CancellationToken ct) =>
-        _createContentTokenizer().ParseAsync(Reader, Capture, Lookahead, ct, onToken);
+        _createContentTokenizer().ParseAsync(Reader, Lookahead, ct, onToken);
 }

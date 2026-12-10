@@ -96,10 +96,10 @@ NTokenizers is a .NET library written in C# that provides streaming lexer and to
 ## String output
 
 ```csharp
-var result = await MarkdownTokenizer.Create().ParseAsync(stream, onToken: async token => { /* handle tokens here */ });
+var result = await MarkdownTokenizer.Create().ParseAndReturnSourceAsync(stream, onToken: async token => { /* handle tokens here */ });
 ```
 
-In addition to streaming tokens, the original input is returned for convenience.
+In addition to streaming tokens, the `...AndReturnSource` variants (`ParseAndReturnSourceAsync`, and the sync `ParseAndReturnSource`) return the original input. The plain `ParseAsync`/`Parse` methods return nothing and record no input — use them when you only consume the tokens.
 
 ## Markdown to HTML
 
