@@ -391,7 +391,7 @@ public class XmlTokenizerTests
         var tokens = new List<XmlToken>();
 
         using var stream = new MemoryStream(encoding.GetBytes(xml));
-        var result = await XmlTokenizer.Create().ParseAsync(stream, encoding, async t => tokens.Add(t));
+        var result = await XmlTokenizer.Create().ParseAndReturnSourceAsync(stream, encoding, async t => tokens.Add(t));
 
         Assert.NotEmpty(tokens);
         Assert.Equal(XmlTokenType.OpeningAngleBracket, tokens[0].TokenType);
@@ -409,7 +409,7 @@ public class XmlTokenizerTests
         var tokens = new List<XmlToken>();
 
         using var stream = new MemoryStream(encoding.GetBytes(xml));
-        var result = XmlTokenizer.Create().Parse(stream, encoding, async t => tokens.Add(t));
+        var result = XmlTokenizer.Create().ParseAndReturnSource(stream, encoding, async t => tokens.Add(t));
 
         Assert.NotEmpty(tokens);
         Assert.Equal(XmlTokenType.OpeningAngleBracket, tokens[0].TokenType);
@@ -427,7 +427,7 @@ public class XmlTokenizerTests
         var tokens = new List<XmlToken>();
 
         using var stream = new MemoryStream(encoding.GetBytes(xml));
-        var result = await XmlTokenizer.Create().ParseAsync(stream, encoding, async t => tokens.Add(t));
+        var result = await XmlTokenizer.Create().ParseAndReturnSourceAsync(stream, encoding, async t => tokens.Add(t));
 
         Assert.NotEmpty(tokens);
         Assert.Equal(XmlTokenType.OpeningAngleBracket, tokens[0].TokenType);
@@ -445,7 +445,7 @@ public class XmlTokenizerTests
         var tokens = new List<XmlToken>();
 
         using var stream = new MemoryStream(encoding.GetBytes(xml));
-        var result = XmlTokenizer.Create().Parse(stream, encoding, async t => tokens.Add(t));
+        var result = XmlTokenizer.Create().ParseAndReturnSource(stream, encoding, async t => tokens.Add(t));
 
         Assert.NotEmpty(tokens);
         Assert.Equal(XmlTokenType.OpeningAngleBracket, tokens[0].TokenType);
@@ -463,7 +463,7 @@ public class XmlTokenizerTests
         var tokens = new List<XmlToken>();
 
         using var stream = new MemoryStream(encoding.GetBytes(xml));
-        var result = await XmlTokenizer.Create().ParseAsync(stream, encoding, async t => tokens.Add(t));
+        var result = await XmlTokenizer.Create().ParseAndReturnSourceAsync(stream, encoding, async t => tokens.Add(t));
 
         Assert.NotEmpty(tokens);
         Assert.Equal(XmlTokenType.OpeningAngleBracket, tokens[0].TokenType);
@@ -481,7 +481,7 @@ public class XmlTokenizerTests
         var tokens = new List<XmlToken>();
 
         using var stream = new MemoryStream(encoding.GetBytes(xml));
-        var result = XmlTokenizer.Create().Parse(stream, encoding, async t => tokens.Add(t));
+        var result = XmlTokenizer.Create().ParseAndReturnSource(stream, encoding, async t => tokens.Add(t));
 
         Assert.NotEmpty(tokens);
         Assert.Equal(XmlTokenType.OpeningAngleBracket, tokens[0].TokenType);

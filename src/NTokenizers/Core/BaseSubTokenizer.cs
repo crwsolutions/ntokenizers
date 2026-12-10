@@ -15,12 +15,28 @@ public abstract class BaseSubTokenizer<TToken> : BaseTokenizer<TToken> where TTo
 
     /// <summary>
     /// Parses the input text reader and awaits the onToken handler for each token found,
-    /// stopping when the specified delimiter is encountered.
+    /// stopping when the specified delimiter is encountered. The consumed source is not
+    /// recorded; the ParseAndReturnSourceAsync overload returns it when the caller needs it.
     /// </summary>
     /// <param name="reader">The text reader to parse.</param>
     /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
     /// <param name="onToken">The function to await for each token found.</param>
-    public async Task<string> ParseAsync(TextReader reader, string? stopDelimiter, Func<TToken, Task> onToken)
+    public async Task ParseAsync(TextReader reader, string? stopDelimiter, Func<TToken, Task> onToken)
+    {
+        SetDelimiter(stopDelimiter);
+        await ParseAsync(reader, _lookaheadBuffer, onToken);
+    }
+
+    /// <summary>
+    /// Parses the input text reader and awaits the onToken handler for each token found,
+    /// stopping when the specified delimiter is encountered, recording every character read
+    /// and returning the consumed input as a string.
+    /// </summary>
+    /// <param name="reader">The text reader to parse.</param>
+    /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    /// <returns>The consumed input as string</returns>
+    public async Task<string> ParseAndReturnSourceAsync(TextReader reader, string? stopDelimiter, Func<TToken, Task> onToken)
     {
         var proxy = new ProxyReader(reader);
         SetDelimiter(stopDelimiter);
@@ -30,13 +46,30 @@ public abstract class BaseSubTokenizer<TToken> : BaseTokenizer<TToken> where TTo
 
     /// <summary>
     /// Parses the input text reader and awaits the onToken handler for each token found,
-    /// stopping when the specified delimiter is encountered.
+    /// stopping when the specified delimiter is encountered. The consumed source is not
+    /// recorded; the ParseAndReturnSourceAsync overload returns it when the caller needs it.
     /// </summary>
     /// <param name="reader">The text reader to parse.</param>
     /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <param name="onToken">The function to await for each token found.</param>
-    public async Task<string> ParseAsync(TextReader reader, string? stopDelimiter, CancellationToken cancellationToken, Func<TToken, Task> onToken)
+    public async Task ParseAsync(TextReader reader, string? stopDelimiter, CancellationToken cancellationToken, Func<TToken, Task> onToken)
+    {
+        SetDelimiter(stopDelimiter);
+        await ParseAsync(reader, _lookaheadBuffer, cancellationToken, onToken);
+    }
+
+    /// <summary>
+    /// Parses the input text reader and awaits the onToken handler for each token found,
+    /// stopping when the specified delimiter is encountered, recording every character read
+    /// and returning the consumed input as a string.
+    /// </summary>
+    /// <param name="reader">The text reader to parse.</param>
+    /// <param name="stopDelimiter">The delimiter that stops parsing, or null to parse until end of stream.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    /// <returns>The consumed input as string</returns>
+    public async Task<string> ParseAndReturnSourceAsync(TextReader reader, string? stopDelimiter, CancellationToken cancellationToken, Func<TToken, Task> onToken)
     {
         var proxy = new ProxyReader(reader);
         SetDelimiter(stopDelimiter);

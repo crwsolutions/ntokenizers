@@ -47,11 +47,22 @@ public abstract class BaseTokenizer<TToken> where TToken : IToken
 
     /// <summary>
     /// Parses the input stream and awaits the onToken handler for each token found.
+    /// The consumed source is not recorded; the ParseAndReturnSourceAsync overload
+    /// returns it when the caller needs it.
+    /// </summary>
+    /// <param name="stream">The input stream to parse.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    public async Task ParseAsync(Stream stream, Func<TToken, Task> onToken) =>
+        await ParseAsync(new StreamReader(stream), new Queue<char>(), onToken);
+
+    /// <summary>
+    /// Parses the input stream and awaits the onToken handler for each token found,
+    /// recording every character read and returning the consumed input as a string.
     /// </summary>
     /// <param name="stream">The input stream to parse.</param>
     /// <param name="onToken">The function to await for each token found.</param>
     /// <returns>The input stream as string</returns>
-    public async Task<string> ParseAsync(Stream stream, Func<TToken, Task> onToken)
+    public async Task<string> ParseAndReturnSourceAsync(Stream stream, Func<TToken, Task> onToken)
     {
         var proxy = new ProxyReader(new StreamReader(stream));
         await ParseAsync(proxy, new Queue<char>(), onToken);
@@ -60,12 +71,24 @@ public abstract class BaseTokenizer<TToken> where TToken : IToken
 
     /// <summary>
     /// Parses the input stream and awaits the onToken handler for each token found.
+    /// The consumed source is not recorded; the ParseAndReturnSourceAsync overload
+    /// returns it when the caller needs it.
+    /// </summary>
+    /// <param name="stream">The input stream to parse.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    public async Task ParseAsync(Stream stream, CancellationToken cancellationToken, Func<TToken, Task> onToken) =>
+        await ParseAsync(new StreamReader(stream), new Queue<char>(), cancellationToken, onToken);
+
+    /// <summary>
+    /// Parses the input stream and awaits the onToken handler for each token found,
+    /// recording every character read and returning the consumed input as a string.
     /// </summary>
     /// <param name="stream">The input stream to parse.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <param name="onToken">The function to await for each token found.</param>
     /// <returns>The input stream as string</returns>
-    public async Task<string> ParseAsync(Stream stream, CancellationToken cancellationToken, Func<TToken, Task> onToken)
+    public async Task<string> ParseAndReturnSourceAsync(Stream stream, CancellationToken cancellationToken, Func<TToken, Task> onToken)
     {
         var proxy = new ProxyReader(new StreamReader(stream));
         await ParseAsync(proxy, new Queue<char>(), cancellationToken, onToken);
@@ -74,12 +97,24 @@ public abstract class BaseTokenizer<TToken> where TToken : IToken
 
     /// <summary>
     /// Parses the input stream and awaits the onToken handler for each token found.
+    /// The consumed source is not recorded; the ParseAndReturnSourceAsync overload
+    /// returns it when the caller needs it.
+    /// </summary>
+    /// <param name="stream">The input stream to parse.</param>
+    /// <param name="encoding">The encoding to use when reading the stream.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    public async Task ParseAsync(Stream stream, Encoding encoding, Func<TToken, Task> onToken) =>
+        await ParseAsync(new StreamReader(stream, encoding), new Queue<char>(), onToken);
+
+    /// <summary>
+    /// Parses the input stream and awaits the onToken handler for each token found,
+    /// recording every character read and returning the consumed input as a string.
     /// </summary>
     /// <param name="stream">The input stream to parse.</param>
     /// <param name="encoding">The encoding to use when reading the stream.</param>
     /// <param name="onToken">The function to await for each token found.</param>
     /// <returns>The input stream as string</returns>
-    public async Task<string> ParseAsync(Stream stream, Encoding encoding, Func<TToken, Task> onToken)
+    public async Task<string> ParseAndReturnSourceAsync(Stream stream, Encoding encoding, Func<TToken, Task> onToken)
     {
         var proxy = new ProxyReader(new StreamReader(stream, encoding));
         await ParseAsync(proxy, new Queue<char>(), onToken);
@@ -88,13 +123,26 @@ public abstract class BaseTokenizer<TToken> where TToken : IToken
 
     /// <summary>
     /// Parses the input stream and awaits the onToken handler for each token found.
+    /// The consumed source is not recorded; the ParseAndReturnSourceAsync overload
+    /// returns it when the caller needs it.
+    /// </summary>
+    /// <param name="stream">The input stream to parse.</param>
+    /// <param name="encoding">The encoding to use when reading the stream.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    public async Task ParseAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken, Func<TToken, Task> onToken) =>
+        await ParseAsync(new StreamReader(stream, encoding), new Queue<char>(), cancellationToken, onToken);
+
+    /// <summary>
+    /// Parses the input stream and awaits the onToken handler for each token found,
+    /// recording every character read and returning the consumed input as a string.
     /// </summary>
     /// <param name="stream">The input stream to parse.</param>
     /// <param name="encoding">The encoding to use when reading the stream.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <param name="onToken">The function to await for each token found.</param>
     /// <returns>The input stream as string</returns>
-    public async Task<string> ParseAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken, Func<TToken, Task> onToken)
+    public async Task<string> ParseAndReturnSourceAsync(Stream stream, Encoding encoding, CancellationToken cancellationToken, Func<TToken, Task> onToken)
     {
         var proxy = new ProxyReader(new StreamReader(stream, encoding));
         await ParseAsync(proxy, new Queue<char>(), cancellationToken, onToken);
@@ -103,29 +151,67 @@ public abstract class BaseTokenizer<TToken> where TToken : IToken
 
     /// <summary>
     /// Parses the input stream synchronously and awaits the onToken handler for each token found.
-    /// In-memory convenience: safe because the input is a memory stream and every await
-    /// completes synchronously (no real IO, so no deadlock).
+    /// The consumed source is not recorded; the ParseAndReturnSource overload returns it
+    /// when the caller needs it. In-memory convenience: safe because the input is a memory
+    /// stream and every await completes synchronously (no real IO, so no deadlock).
     /// </summary>
     /// <param name="stream">The input stream to parse.</param>
     /// <param name="onToken">The function to await for each token found.</param>
-    /// <returns>The input stream as string</returns>
-    public string Parse(Stream stream, Func<TToken, Task> onToken) =>
+    public void Parse(Stream stream, Func<TToken, Task> onToken) =>
         ParseAsync(stream, onToken).GetAwaiter().GetResult();
 
     /// <summary>
-    /// Parses the input stream synchronously and awaits the onToken handler for each token found.
+    /// Parses the input stream synchronously and awaits the onToken handler for each token
+    /// found, recording every character read and returning the consumed input as a string.
     /// In-memory convenience: safe because the input is a memory stream and every await
     /// completes synchronously (no real IO, so no deadlock).
     /// </summary>
     /// <param name="stream">The input stream to parse.</param>
-    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <param name="onToken">The function to await for each token found.</param>
     /// <returns>The input stream as string</returns>
-    public string Parse(Stream stream, CancellationToken cancellationToken, Func<TToken, Task> onToken) =>
+    public string ParseAndReturnSource(Stream stream, Func<TToken, Task> onToken) =>
+        ParseAndReturnSourceAsync(stream, onToken).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Parses the input stream synchronously and awaits the onToken handler for each token found.
+    /// The consumed source is not recorded; the ParseAndReturnSource overload returns it
+    /// when the caller needs it. In-memory convenience: safe because the input is a memory
+    /// stream and every await completes synchronously (no real IO, so no deadlock).
+    /// </summary>
+    /// <param name="stream">The input stream to parse.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    public void Parse(Stream stream, CancellationToken cancellationToken, Func<TToken, Task> onToken) =>
         ParseAsync(stream, cancellationToken, onToken).GetAwaiter().GetResult();
 
     /// <summary>
+    /// Parses the input stream synchronously and awaits the onToken handler for each token
+    /// found, recording every character read and returning the consumed input as a string.
+    /// In-memory convenience: safe because the input is a memory stream and every await
+    /// completes synchronously (no real IO, so no deadlock).
+    /// </summary>
+    /// <param name="stream">The input stream to parse.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    /// <returns>The input stream as string</returns>
+    public string ParseAndReturnSource(Stream stream, CancellationToken cancellationToken, Func<TToken, Task> onToken) =>
+        ParseAndReturnSourceAsync(stream, cancellationToken, onToken).GetAwaiter().GetResult();
+
+    /// <summary>
     /// Parses the input stream synchronously and awaits the onToken handler for each token found.
+    /// The consumed source is not recorded; the ParseAndReturnSource overload returns it
+    /// when the caller needs it. In-memory convenience: safe because the input is a memory
+    /// stream and every await completes synchronously (no real IO, so no deadlock).
+    /// </summary>
+    /// <param name="stream">The input stream to parse.</param>
+    /// <param name="encoding">The encoding to use when reading the stream.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    public void Parse(Stream stream, Encoding encoding, Func<TToken, Task> onToken) =>
+        ParseAsync(stream, encoding, onToken).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Parses the input stream synchronously and awaits the onToken handler for each token
+    /// found, recording every character read and returning the consumed input as a string.
     /// In-memory convenience: safe because the input is a memory stream and every await
     /// completes synchronously (no real IO, so no deadlock).
     /// </summary>
@@ -133,11 +219,25 @@ public abstract class BaseTokenizer<TToken> where TToken : IToken
     /// <param name="encoding">The encoding to use when reading the stream.</param>
     /// <param name="onToken">The function to await for each token found.</param>
     /// <returns>The input stream as string</returns>
-    public string Parse(Stream stream, Encoding encoding, Func<TToken, Task> onToken) =>
-        ParseAsync(stream, encoding, onToken).GetAwaiter().GetResult();
+    public string ParseAndReturnSource(Stream stream, Encoding encoding, Func<TToken, Task> onToken) =>
+        ParseAndReturnSourceAsync(stream, encoding, onToken).GetAwaiter().GetResult();
 
     /// <summary>
     /// Parses the input stream synchronously and awaits the onToken handler for each token found.
+    /// The consumed source is not recorded; the ParseAndReturnSource overload returns it
+    /// when the caller needs it. In-memory convenience: safe because the input is a memory
+    /// stream and every await completes synchronously (no real IO, so no deadlock).
+    /// </summary>
+    /// <param name="stream">The input stream to parse.</param>
+    /// <param name="encoding">The encoding to use when reading the stream.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <param name="onToken">The function to await for each token found.</param>
+    public void Parse(Stream stream, Encoding encoding, CancellationToken cancellationToken, Func<TToken, Task> onToken) =>
+        ParseAsync(stream, encoding, cancellationToken, onToken).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Parses the input stream synchronously and awaits the onToken handler for each token
+    /// found, recording every character read and returning the consumed input as a string.
     /// In-memory convenience: safe because the input is a memory stream and every await
     /// completes synchronously (no real IO, so no deadlock).
     /// </summary>
@@ -146,8 +246,8 @@ public abstract class BaseTokenizer<TToken> where TToken : IToken
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <param name="onToken">The function to await for each token found.</param>
     /// <returns>The input stream as string</returns>
-    public string Parse(Stream stream, Encoding encoding, CancellationToken cancellationToken, Func<TToken, Task> onToken) =>
-        ParseAsync(stream, encoding, cancellationToken, onToken).GetAwaiter().GetResult();
+    public string ParseAndReturnSource(Stream stream, Encoding encoding, CancellationToken cancellationToken, Func<TToken, Task> onToken) =>
+        ParseAndReturnSourceAsync(stream, encoding, cancellationToken, onToken).GetAwaiter().GetResult();
 
     /// <summary>
     /// Parses the input string and returns a list of tokens found.

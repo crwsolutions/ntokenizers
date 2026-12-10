@@ -259,7 +259,7 @@ public abstract class MarkdownTokenizerTestBase
             }
         }
 
-        var result = MarkdownTokenizer.Create().ParseAsync(stream, async token =>
+        var result = MarkdownTokenizer.Create().ParseAndReturnSourceAsync(stream, async token =>
         {
             tokens.Add(token);
             await RegisterInlineHandlers(token, tokens, cssTokens);

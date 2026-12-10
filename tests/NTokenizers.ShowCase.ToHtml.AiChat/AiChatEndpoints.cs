@@ -66,7 +66,7 @@ public static class AiChatEndpoints
                 var aiStream = pipe.Reader.AsStream();
 
                 // Stream the AI response through ToHtml — real-time, no delays
-                var markdown = await MarkdownConverter.WriteHtmlAsync(aiStream, streamingWriter);
+                var markdown = await MarkdownConverter.WriteHtmlAndReturnSourceAsync(aiStream, streamingWriter);
 
                 Debug.WriteLine(markdown);
 
