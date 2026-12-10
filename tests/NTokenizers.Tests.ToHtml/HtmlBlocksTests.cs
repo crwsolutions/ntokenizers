@@ -94,9 +94,10 @@ public class HtmlBlocksTests
     {
         var input = "<div id=\"foo\"\n*hi*";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        // Deviation: inline pass-through reads the tag to the first '>'; none is present, so the
-        // whole run is plain text (garbage in, garbage out).
-        Assert.Equal("<p>&lt;div id=&quot;foo&quot;<br/>*hi*</p>", html);
+        // A span with no closing '>' is not a tag: the '<' is literal text and nothing is
+        // consumed, so the rest of the run goes through the normal inline pipeline and the
+        // emphasis on the continuation line parses (garbage in, markup out).
+        Assert.Equal("<p>&lt;div id=&quot;foo&quot;<br/><em>hi</em></p>", html);
     }
 
     [Fact]
@@ -114,9 +115,9 @@ public class HtmlBlocksTests
     {
         var input = "<div *???-&&&-<---\n*foo*";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        // Deviation: inline pass-through reads the tag to the first '>'; none is present, so the
-        // whole run is plain text (garbage in, garbage out).
-        Assert.Equal("<p>&lt;div *???-&amp;&amp;&amp;-&lt;---<br/>*foo*</p>", html);
+        // A span with no closing '>' is not a tag: the '<' is literal text and nothing is
+        // consumed, so the run parses as ordinary inline markup (see Example_156).
+        Assert.Equal("<p>&lt;div <em>???-&amp;&amp;&amp;-&lt;---<br/></em>foo*</p>", html);
     }
 
     [Fact]

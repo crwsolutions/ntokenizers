@@ -60,17 +60,11 @@ internal class TableMarkdownTokenizer : BaseMarkdownTokenizer
                         }
                     }
 
-                    // Try inline constructs
-                    if (await TryParseBoldOrItalicAsync()) continue;
-                    if (await TryParseInlineCodeAsync()) continue;
-                    if (await TryParseLinkAsync()) continue;
-                    if (await TryParseImageAsync()) continue;
-                    if (await TryParseEmojiAsync()) continue;
-                    if (await TryParseSubscriptAsync()) continue;
-                    if (await TryParseStrikethroughAsync()) continue;
-                    if (await TryParseSuperscriptAsync()) continue;
-                    if (await TryParseInsertedTextAsync()) continue;
-                    if (await TryParseMarkedTextAsync()) continue;
+                    // The cell runs the same inline dispatch as every other container, so a
+                    // construct that works in a paragraph works here. A construct that does not
+                    // match consumes nothing, which is what keeps the cell delimiters and the
+                    // row grid intact.
+                    if (await TryParseInlineConstructAsync((char)Peek())) continue;
 
                     // Regular character
                     _buffer.Append((char)Read());

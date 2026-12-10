@@ -261,11 +261,21 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     {
         var markdown = "***unclosed bold italic";
         var (tokens, text) = Tokenize(markdown);
-        Assert.Equal(3, tokens.Count);
+        // An unmatched delimiter run consumes nothing, so the rest of the line goes through the
+        // normal inline pipeline and is emitted word by word, like any other prose (the main
+        // loop flushes the buffer at every space to keep the tokenizer streaming). The text is
+        // the input either way; what changed is that the failed attempt no longer swallows the
+        // remainder of the line into a single token - which is what kept the block boundary
+        // after it out of the stream.
+        Assert.Equal(5, tokens.Count);
         Assert.Equal(MarkdownTokenType.ParagraphBlockStart, tokens[0].TokenType);
         Assert.Equal(MarkdownTokenType.Text, tokens[1].TokenType);
-        Assert.Equal("***unclosed bold italic", tokens[1].Value);
-        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+        Assert.Equal("***unclosed ", tokens[1].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[2].TokenType);
+        Assert.Equal("bold ", tokens[2].Value);
+        Assert.Equal(MarkdownTokenType.Text, tokens[3].TokenType);
+        Assert.Equal("italic", tokens[3].Value);
+        Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[4].TokenType);
         Assert.Equal(markdown, text);
     }
 
