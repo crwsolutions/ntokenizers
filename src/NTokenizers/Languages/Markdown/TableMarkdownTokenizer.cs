@@ -24,7 +24,7 @@ internal class TableMarkdownTokenizer : BaseMarkdownTokenizer
                 Read();
             }
 
-            if ((Peek() == ' ' || Peek() == '-' || Peek() == ':') && (PeekAhead(1) == '-' || PeekAhead(1) == ':')) //Alignments row
+            if (IsAlignmentRow()) //Alignments row
             {
                 var alignments = new List<Justify>();
                 while (Peek() != -1 && Peek() != '\n' && Peek() != '\r')
@@ -164,6 +164,43 @@ internal class TableMarkdownTokenizer : BaseMarkdownTokenizer
         }
 
         return pos;
+    }
+
+    /// <summary>
+    /// Reports whether the current line is the table's alignment row, decided on the line's
+    /// whole content: it may hold only alignment characters - spaces, <c>:</c> and <c>-</c>,
+    /// with <c>|</c> as the cell separator - and it must hold at least one <c>-</c>, because a
+    /// cell of colons alone is not an alignment cell. Deciding on the first two characters
+    /// instead read a data row whose first cell starts with a space plus <c>-</c> or <c>:</c>
+    /// (<c>| - foo |</c>, <c>| :em: |</c>) as a second alignment row, and the row disappeared:
+    /// no <see cref="MarkdownTokenType.TableRow"/>, no cells, no content in the stream.
+    ///
+    /// The scan peeks only. The characters stay in the shared lookahead buffer, so a line that
+    /// is not the alignment row is processed as a data row from the position it was found at.
+    /// </summary>
+    private bool IsAlignmentRow()
+    {
+        bool hasDash = false;
+        for (int pos = 0; ; pos++)
+        {
+            char c = PeekAhead(pos);
+            if (c == '\0' || c == '\n' || c == '\r')
+            {
+                return hasDash;
+            }
+
+            if (c == '|' || c == ' ' || c == ':')
+            {
+                continue;
+            }
+
+            if (c != '-')
+            {
+                return false;
+            }
+
+            hasDash = true;
+        }
     }
 
     private Justify ReadAlignment()
