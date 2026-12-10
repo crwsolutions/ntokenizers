@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace NTokenizers.Markdown;
 
 /// <summary>
@@ -13,7 +11,6 @@ internal sealed class ListContentReader : TextReader
 {
     private readonly TextReader _inner;
     private readonly int _contentOffset;
-    private readonly StringBuilder _faithful;
     private readonly int _blockquoteDepth;
     private readonly Queue<ReadyCharacter> _ready = new();
     private readonly List<char> _handoff = new();
@@ -22,11 +19,10 @@ internal sealed class ListContentReader : TextReader
     private bool _afterCarriageReturn;
     private bool _scopeEnded;
 
-    internal ListContentReader(TextReader inner, int contentOffset, StringBuilder faithful, bool startsAtLineStart = false, int blockquoteDepth = 0)
+    internal ListContentReader(TextReader inner, int contentOffset, bool startsAtLineStart = false, int blockquoteDepth = 0)
     {
         _inner = inner;
         _contentOffset = contentOffset;
-        _faithful = faithful;
         _blockquoteDepth = blockquoteDepth;
         _lineStart = startsAtLineStart;
     }
@@ -64,9 +60,9 @@ internal sealed class ListContentReader : TextReader
 
         if (_ready.Count > 0)
         {
-            while (_ready.Peek().IsStripped)
+            while (_ready.Count > 0 && _ready.Peek().IsStripped)
             {
-                _faithful.Append(_ready.Dequeue().Value);
+                _ready.Dequeue();
             }
 
             return _ready.Count > 0 ? _ready.Peek().Value : (_scopeEnded ? -1 : _inner.Peek());
@@ -83,7 +79,6 @@ internal sealed class ListContentReader : TextReader
     {
         foreach (char c in _handoff)
         {
-            _faithful.Append(c);
             destination.Enqueue(c);
         }
         _handoff.Clear();
@@ -96,9 +91,9 @@ internal sealed class ListContentReader : TextReader
 
     private int ReadReady()
     {
-        while (_ready.Peek().IsStripped)
+        while (_ready.Count > 0 && _ready.Peek().IsStripped)
         {
-            _faithful.Append(_ready.Dequeue().Value);
+            _ready.Dequeue();
         }
 
         int value = _ready.Dequeue().Value;
@@ -163,7 +158,6 @@ internal sealed class ListContentReader : TextReader
 
         if (line.IsListMarker && line.IndentColumns >= 4 && line.IndentColumns < _contentOffset)
         {
-            AppendFaithful(line.Prefix);
             foreach (char c in line.Characters)
             {
                 _ready.Enqueue(new ReadyCharacter(c, isStripped: false));
@@ -404,8 +398,7 @@ internal sealed class ListContentReader : TextReader
 
     // Ends the item's scope. The blank lines and the sibling line are handed back to the
     // parent tokenizer as their ORIGINAL source lines (quote prefix included), so the
-    // parent's decision table strips the prefix as usual; Handoff records them in the
-    // faithful text.
+    // parent's decision table strips the prefix as usual.
     private void ScopeEnd(List<LinePrefix> blankLines, LinePrefix? siblingLine)
     {
         foreach (var blankLine in blankLines)
@@ -424,20 +417,11 @@ internal sealed class ListContentReader : TextReader
     }
 
     // Queues a content line for the item's sub-document: the stripped quote prefix is
-    // quote decoration recorded in the faithful text (the line is not handed back), and
-    // the remaining characters go through the content-offset strip.
+    // quote decoration (the line is not handed back), and the remaining characters go
+    // through the content-offset strip.
     private void QueueStrippedLine(LinePrefix line)
     {
-        AppendFaithful(line.Prefix);
         QueueStrippedLine(line.Characters);
-    }
-
-    private void AppendFaithful(List<char> characters)
-    {
-        foreach (char c in characters)
-        {
-            _faithful.Append(c);
-        }
     }
 
     private void QueueStrippedLine(List<char> characters)

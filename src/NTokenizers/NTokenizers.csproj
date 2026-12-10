@@ -37,6 +37,7 @@ Changed #84: the Markdown tokenizer now follows a block-separator whitespace con
 	</PropertyGroup>
 
 	<ItemGroup>
+		<InternalsVisibleTo Include="NTokenizers.Tests" />
 		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
 		<None Include="..\..\art\icon.png" Pack="true" PackagePath="\" />
 	</ItemGroup>

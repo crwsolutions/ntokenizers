@@ -1,4 +1,5 @@
 using System.Text;
+using NTokenizers.Core;
 using NTokenizers.Markdown;
 using NTokenizers.ToHtml.Writers;
 
@@ -76,14 +77,16 @@ public sealed class MarkdownConverter
         var markdownWriter = new MarkdownHtmlWriter();
 
         // Each token is written to completion before the tokenizer emits the next one,
-        // so the output cannot get ahead of the writer.
-        var markdown = await MarkdownTokenizer.Create().ParseAsync(reader, new StringBuilder(), new Queue<char>(), ct, async token =>
+        // so the output cannot get ahead of the writer. The proxy records the consumed
+        // source; readers downstream may strip decoration, but the record stays faithful.
+        var proxy = new ProxyReader(reader);
+        await MarkdownTokenizer.Create().ParseAsync(proxy, new Queue<char>(), ct, async token =>
         {
             await markdownWriter.WriteTokenAsync(token, writer, ct);
         });
 
         await writer.FlushAsync();
-        return markdown;
+        return proxy.CapturedText;
     }
 
     /// <summary>

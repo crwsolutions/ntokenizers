@@ -180,7 +180,7 @@ public sealed class HtmlTokenizer : BaseSubTokenizer<HtmlToken>
                                 // calls metadata.ParseInlinesAsync; the post-emit work (the closing
                                 // tag, the depth fix-up) runs right after the awaited emit.
                                 await _onToken(new HtmlToken(HtmlTokenType.StyleElement, string.Empty,
-                                    new CssCodeBlockMetadata("css", Reader, Bob, _lookaheadBuffer, "</style>")));
+                                    new CssCodeBlockMetadata("css", Reader, _lookaheadBuffer, "</style>")));
                                 await EmitClosingTag("style");
                                 state.Depth--;
                                 state.CurrentElementName = null;
@@ -188,7 +188,7 @@ public sealed class HtmlTokenizer : BaseSubTokenizer<HtmlToken>
                             else if (state.CurrentElementName == "script")
                             {
                                 await _onToken(new HtmlToken(HtmlTokenType.ScriptElement, string.Empty,
-                                    new TypeScriptCodeBlockMetadata("javascript", Reader, Bob, _lookaheadBuffer, "</script>")));
+                                    new TypeScriptCodeBlockMetadata("javascript", Reader, _lookaheadBuffer, "</script>")));
                                 await EmitClosingTag("script");
                                 state.Depth--;
                                 state.CurrentElementName = null;
@@ -253,7 +253,7 @@ public sealed class HtmlTokenizer : BaseSubTokenizer<HtmlToken>
                                 // calls metadata.ParseInlinesAsync; the post-emit work (the closing
                                 // tag, the depth fix-up) runs right after the awaited emit.
                                 await _onToken(new HtmlToken(HtmlTokenType.StyleElement, string.Empty,
-                                    new CssCodeBlockMetadata("css", Reader, Bob, _lookaheadBuffer, "</style>")));
+                                    new CssCodeBlockMetadata("css", Reader, _lookaheadBuffer, "</style>")));
                                 await EmitClosingTag("style");
                                 state.Depth--;
                                 state.CurrentElementName = null;
@@ -261,7 +261,7 @@ public sealed class HtmlTokenizer : BaseSubTokenizer<HtmlToken>
                             else if (state.CurrentElementName == "script")
                             {
                                 await _onToken(new HtmlToken(HtmlTokenType.ScriptElement, string.Empty,
-                                    new TypeScriptCodeBlockMetadata("javascript", Reader, Bob, _lookaheadBuffer, "</script>")));
+                                    new TypeScriptCodeBlockMetadata("javascript", Reader, _lookaheadBuffer, "</script>")));
                                 await EmitClosingTag("script");
                                 state.Depth--;
                                 state.CurrentElementName = null;

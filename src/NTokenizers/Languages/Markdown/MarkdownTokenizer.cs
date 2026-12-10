@@ -479,7 +479,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // metadata.ParseInlinesAsync. The post-emit work (the continue below) runs
         // right after the awaited emit.
         await _onToken(new MarkdownToken(MarkdownTokenType.IndentedCodeBlock, string.Empty,
-            new IndentedCodeBlockMetadata(Reader, Bob, _lookaheadBuffer)));
+            new IndentedCodeBlockMetadata(Reader, _lookaheadBuffer)));
         return true;
     }
 
@@ -795,12 +795,12 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // content line starts right here, mid-line: the sub-document begins on the
         // definition's own line, and that line is classified like any other (a blank or
         // definition-shaped start there ends the definition as well).
-        var reader = new FootnoteContentReader(Reader, Bob, _depth);
+        var reader = new FootnoteContentReader(Reader, _depth);
 
         // The content is streamed when the client handler calls metadata.ParseInlinesAsync;
         // the post-emit work (the reader handoff below) runs right after the awaited emit.
         await _onToken(new MarkdownToken(MarkdownTokenType.FootnoteDefinition, string.Empty,
-            new FootnoteDefinitionMetadata(id.ToString(), reader, Bob, _lookaheadBuffer)));
+            new FootnoteDefinitionMetadata(id.ToString(), reader, _lookaheadBuffer)));
 
         reader.Handoff(_lookaheadBuffer);
         // The definition's content reader ran to the definition's end and handed the ending
@@ -851,7 +851,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // content is streamed when the client handler calls metadata.ParseInlinesAsync;
         // the post-emit work (the return below) runs right after the awaited emit.
         await _onToken(new MarkdownToken(MarkdownTokenType.Heading, string.Empty,
-            new HeadingMetadata(level, Reader, Bob, _lookaheadBuffer)));
+            new HeadingMetadata(level, Reader, _lookaheadBuffer)));
         return true;
     }
 
@@ -997,7 +997,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // streamed when the client handler calls metadata.ParseInlinesAsync; the post-emit
         // work (the return below) runs right after the awaited emit.
         await _onToken(new MarkdownToken(MarkdownTokenType.Blockquote, string.Empty,
-            new BlockquoteMetadata(_depth + 1, Reader, Bob, _lookaheadBuffer)));
+            new BlockquoteMetadata(_depth + 1, Reader, _lookaheadBuffer)));
 
         _constructCrossedLineBoundary = true;
         return true;
@@ -1084,7 +1084,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             bool isOrdered = item.Kind == ListKind.Ordered;
             _listState = isOrdered ? ListState.Ordered : ListState.Unordered;
             _listDelimiter = isOrdered ? item.Marker : '\0';
-            await _onToken(new MarkdownToken(MarkdownTokenType.ListStart, string.Empty, new ListMetadata(isOrdered, Reader, Bob, _lookaheadBuffer)));
+            await _onToken(new MarkdownToken(MarkdownTokenType.ListStart, string.Empty, new ListMetadata(isOrdered, Reader, _lookaheadBuffer)));
         }
     }
 
@@ -1092,7 +1092,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     {
         if (_listState != ListState.None)
         {
-            await _onToken(new MarkdownToken(MarkdownTokenType.ListEnd, string.Empty, new ListMetadata(_listState == ListState.Ordered, Reader, Bob, _lookaheadBuffer)));
+            await _onToken(new MarkdownToken(MarkdownTokenType.ListEnd, string.Empty, new ListMetadata(_listState == ListState.Ordered, Reader, _lookaheadBuffer)));
             _listState = ListState.None;
         }
     }
@@ -1255,7 +1255,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
                 startsAtLineStart = _lookaheadBuffer.Count > 0 && (_lookaheadBuffer.Peek() == '\r' || _lookaheadBuffer.Peek() == '\n');
             }
 
-            var reader = new ListContentReader(Reader, contentOffset, Bob, startsAtLineStart);
+            var reader = new ListContentReader(Reader, contentOffset, startsAtLineStart);
 
             // The item's content is a full markdown sub-document. It is streamed when the
             // client handler calls metadata.ParseInlinesAsync; the post-emit work (the
@@ -1263,12 +1263,12 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             if (item.Kind == ListKind.Unordered)
             {
                 await _onToken(new MarkdownToken(MarkdownTokenType.UnorderedListItem, string.Empty,
-                    new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0), reader, Bob, _lookaheadBuffer)));
+                    new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0), reader, _lookaheadBuffer)));
             }
             else
             {
                 await _onToken(new MarkdownToken(MarkdownTokenType.OrderedListItem, string.Empty,
-                    new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0), reader, Bob, _lookaheadBuffer)));
+                    new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0), reader, _lookaheadBuffer)));
             }
 
             reader.Handoff(_lookaheadBuffer);
@@ -1305,19 +1305,19 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
             quotedStartsAtLineStart = _lookaheadBuffer.Count > 0 && (_lookaheadBuffer.Peek() == '\r' || _lookaheadBuffer.Peek() == '\n');
         }
 
-        var quotedReader = new ListContentReader(Reader, quotedContentOffset, Bob, quotedStartsAtLineStart, _depth);
+        var quotedReader = new ListContentReader(Reader, quotedContentOffset, quotedStartsAtLineStart, _depth);
 
         // The item's content is a full markdown sub-document at depth 0: the reader has
         // already stripped the quote markers, so no decision table runs here.
         if (item.Kind == ListKind.Unordered)
         {
             await _onToken(new MarkdownToken(MarkdownTokenType.UnorderedListItem, string.Empty,
-                new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0), quotedReader, Bob, _lookaheadBuffer)));
+                new ListItemMetadata(item.Marker, () => new MarkdownTokenizer(0), quotedReader, _lookaheadBuffer)));
         }
         else
         {
             await _onToken(new MarkdownToken(MarkdownTokenType.OrderedListItem, string.Empty,
-                new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0), quotedReader, Bob, _lookaheadBuffer)));
+                new OrderedListItemMetadata(item.Number, item.Marker, () => new MarkdownTokenizer(0), quotedReader, _lookaheadBuffer)));
         }
 
         quotedReader.Handoff(_lookaheadBuffer);
@@ -1390,35 +1390,35 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
     }
 
     // Emits the CodeBlock container token for the fence. The metadata carries the section
-    // reader (wrapped to strip blockquote markers when inside a quote), the shared capture
-    // builder, the shared lookahead and the opening fence as stop delimiter; the fence
-    // content is streamed when the client handler calls metadata.ParseInlinesAsync.
+    // reader (wrapped to strip blockquote markers when inside a quote), the shared
+    // lookahead and the opening fence as stop delimiter; the fence content is streamed
+    // when the client handler calls metadata.ParseInlinesAsync.
     private Task ParseCodeInlinesAsync(string language, string fence)
     {
         TextReader reader = _depth > 0
-            ? new FilteredBlockquoteReader(Reader, _depth, Bob)
+            ? new FilteredBlockquoteReader(Reader, _depth)
             : Reader;
 
         return language.Trim().ToLowerInvariant() switch
         {
-            "csharp" or "cs" or "c#" => EmitCodeBlockAsync(new CSharpCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "json" => EmitCodeBlockAsync(new JsonCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "xml" or "xaml" or "svg" => EmitCodeBlockAsync(new XmlCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "html" => EmitCodeBlockAsync(new HtmlCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "yaml" => EmitCodeBlockAsync(new YamlCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "sql" => EmitCodeBlockAsync(new SqlCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "typescript" or "ts" or "javascript" or "js" => EmitCodeBlockAsync(new TypeScriptCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "css" => EmitCodeBlockAsync(new CssCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "toml" => EmitCodeBlockAsync(new TomlCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "java" => EmitCodeBlockAsync(new JavaCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "c" => EmitCodeBlockAsync(new CCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "cpp" or "c++" => EmitCodeBlockAsync(new CppCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "rust" or "rs" => EmitCodeBlockAsync(new RustCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "kotlin" or "kt" => EmitCodeBlockAsync(new KotlinCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "go" or "golang" => EmitCodeBlockAsync(new GoCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "swift" => EmitCodeBlockAsync(new SwiftCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            "python" or "py" => EmitCodeBlockAsync(new PythonCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence)),
-            _ => EmitCodeBlockAsync(new GenericCodeBlockMetadata(language, reader, Bob, _lookaheadBuffer, fence))
+            "csharp" or "cs" or "c#" => EmitCodeBlockAsync(new CSharpCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "json" => EmitCodeBlockAsync(new JsonCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "xml" or "xaml" or "svg" => EmitCodeBlockAsync(new XmlCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "html" => EmitCodeBlockAsync(new HtmlCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "yaml" => EmitCodeBlockAsync(new YamlCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "sql" => EmitCodeBlockAsync(new SqlCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "typescript" or "ts" or "javascript" or "js" => EmitCodeBlockAsync(new TypeScriptCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "css" => EmitCodeBlockAsync(new CssCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "toml" => EmitCodeBlockAsync(new TomlCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "java" => EmitCodeBlockAsync(new JavaCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "c" => EmitCodeBlockAsync(new CCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "cpp" or "c++" => EmitCodeBlockAsync(new CppCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "rust" or "rs" => EmitCodeBlockAsync(new RustCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "kotlin" or "kt" => EmitCodeBlockAsync(new KotlinCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "go" or "golang" => EmitCodeBlockAsync(new GoCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "swift" => EmitCodeBlockAsync(new SwiftCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            "python" or "py" => EmitCodeBlockAsync(new PythonCodeBlockMetadata(language, reader, _lookaheadBuffer, fence)),
+            _ => EmitCodeBlockAsync(new GenericCodeBlockMetadata(language, reader, _lookaheadBuffer, fence))
         };
     }
 
@@ -1487,12 +1487,12 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // metadata.ParseInlinesAsync; the post-emit work (the return below) runs right
         // after the awaited emit.
         TextReader reader = _depth > 0
-            ? new FilteredBlockquoteReader(Reader, _depth, Bob)
+            ? new FilteredBlockquoteReader(Reader, _depth)
             : Reader;
 
         _containerOpen = true;
         await _onToken(new MarkdownToken(MarkdownTokenType.CustomContainer, name,
-            new CustomContainerMetadata(name, reader, Bob, _lookaheadBuffer)));
+            new CustomContainerMetadata(name, reader, _lookaheadBuffer)));
 
         // The content sub-document ran to the container's end (the closing fence line, left
         // untouched, or end of stream): a line boundary was crossed.
@@ -1577,7 +1577,7 @@ public sealed class MarkdownTokenizer : BaseMarkdownTokenizer
         // this level's marker chain, which the sub-tokenizer strips before deciding on
         // the row.
         await _onToken(new MarkdownToken(MarkdownTokenType.Table, string.Empty,
-            new TableMetadata(Reader, Bob, _lookaheadBuffer, _depth)));
+            new TableMetadata(Reader, _lookaheadBuffer, _depth)));
 
         // The table stops before its own line ending (the row grid owns the endings between
         // rows, but not this one): the main loop processes it as a character and re-arms the

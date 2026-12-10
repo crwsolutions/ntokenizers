@@ -1,20 +1,17 @@
-using System.Text;
-
 namespace NTokenizers.Markdown;
 
 /// <summary>
 /// A <see cref="TextReader"/> wrapper that strips blockquote markers from fence code
 /// content read inside a blockquote. Without it the quote's <c>&gt;</c> markers leak into
 /// the code and a prefixed closing fence (<c>&gt; ```</c>) is never recognized. Stripped
-/// characters are appended to the shared faithful text builder so the faithful text stays
-/// identical to the input. Only the marker chain at the start of a line is removed and
-/// only the current line is ever read ahead, so streaming is preserved.
+/// characters stay in the record because they were read through the pipeline's capture
+/// proxy. Only the marker chain at the start of a line is removed and only the current
+/// line is ever read ahead, so streaming is preserved.
 /// </summary>
 internal sealed class FilteredBlockquoteReader : TextReader
 {
     private readonly TextReader _inner;
     private readonly int _depth;
-    private readonly StringBuilder _faithful;
 
     // Characters the caller has not yet read.
     private readonly Queue<char> _queue = new();
@@ -24,14 +21,12 @@ internal sealed class FilteredBlockquoteReader : TextReader
 
     /// <summary>
     /// Creates a filter that strips blockquote markers from <paramref name="inner"/> while
-    /// reading code content at blockquote depth <paramref name="depth"/>. Stripped marker
-    /// characters are appended to <paramref name="faithful"/>.
+    /// reading code content at blockquote depth <paramref name="depth"/>.
     /// </summary>
-    internal FilteredBlockquoteReader(TextReader inner, int depth, StringBuilder faithful)
+    internal FilteredBlockquoteReader(TextReader inner, int depth)
     {
         _inner = inner;
         _depth = depth;
-        _faithful = faithful;
     }
 
     /// <inheritdoc/>
@@ -76,10 +71,7 @@ internal sealed class FilteredBlockquoteReader : TextReader
         return _inner.Peek();
     }
 
-    /// <summary>
-    /// Reads the next character from the underlying reader. The caller's tokenizer appends it
-    /// to the shared text builder, so this does not (that would double-count).
-    /// </summary>
+    /// <summary>Reads the next character from the underlying reader.</summary>
     private int ReadFromInner()
     {
         int c = _inner.Read();
@@ -95,7 +87,7 @@ internal sealed class FilteredBlockquoteReader : TextReader
     /// At a line start, strips up to <see cref="_depth"/> markers (at most three columns of
     /// spaces or tabs, then <c>&gt;</c>, then an optional single space). Because
     /// <see cref="TextReader"/> cannot peek past the first character, the leading whitespace
-    /// of a would-be marker is read temporarily and either committed to the faithful text
+    /// of a would-be marker is read temporarily and either dropped as quote decoration
     /// (marker confirmed) or re-queued as code content (line not prefixed). The first content
     /// character is queued too, so the scan does not run again for it.
     /// </summary>
@@ -106,8 +98,8 @@ internal sealed class FilteredBlockquoteReader : TextReader
         int stripped = 0;
         while (stripped < _depth)
         {
-            // Read the leading whitespace of a possible marker; it is either committed to the
-            // faithful text (marker confirmed) or returned to the caller (line not prefixed).
+            // Read the leading whitespace of a possible marker; it is either dropped as
+            // quote decoration (marker confirmed) or returned to the caller (line not prefixed).
             var pending = new List<char>();
             int column = 0;
             int at = _inner.Peek();
@@ -129,17 +121,11 @@ internal sealed class FilteredBlockquoteReader : TextReader
             }
 
             // Marker confirmed: the whitespace, '>' and optional space are quote decoration.
-            foreach (var ch in pending)
-            {
-                _faithful.Append(ch);
-            }
             _inner.Read(); // the '>'
-            _faithful.Append('>');
             stripped++;
             if (_inner.Peek() == ' ')
             {
                 _inner.Read();
-                _faithful.Append(' ');
             }
         }
 
