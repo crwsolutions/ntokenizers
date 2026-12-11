@@ -120,14 +120,20 @@ await csharp.ParseInlinesAsync(async csharpToken =>
 });
 ```
 
-> [!WARNING]
-> **Always await `ParseInlinesAsync`.** The sub-tokenizer and the parent share the same reader and lookahead buffer. Calling `ParseInlinesAsync` without awaiting it puts two consumers on that shared reader and corrupts the token order. The rename from `Register` to `Parse…Async` exists to make the awaited contract obvious.
+<blockquote class="warning">
+  <b>Warning</b><br/><br/>
+  <b>Always await <code>ParseInlinesAsync</code>.</b> The sub-tokenizer and the parent share the same reader and lookahead buffer. Calling <code>ParseInlinesAsync</code> without awaiting it puts two consumers on that shared reader and corrupts the token order. The rename from <code>Register</code> to <code>Parse…Async</code> exists to make the awaited contract obvious.
+</blockquote>
 
-> [!NOTE]
-> `ParseInlinesAsync` is supported by the metadata that actually carries a sub-parsed section: `HeadingMetadata`, `BlockquoteMetadata`, `ListItemMetadata`, `OrderedListItemMetadata`, `TableMetadata`, and every `CodeBlockMetadata<T>`. `ListMetadata` (the *list start/end* tokens) deliberately does **not** carry a section — list items are streamed by the tokenizer itself — and its `ParseInlinesAsync` throws `NotSupportedException` by design. Parse the list *item*, not the list marker.
+<blockquote class="warning">
+  <b>Note</b><br/><br/>
+  <code>ParseInlinesAsync</code> is supported by the metadata that actually carries a sub-parsed section: <code>HeadingMetadata</code>, <code>BlockquoteMetadata</code>, <code>ListItemMetadata</code>, <code>OrderedListItemMetadata</code>, <code>TableMetadata</code>, and every <code>CodeBlockMetadata&lt;T&gt;</code>. <code>ListMetadata</code> (the <i>list start/end</i> tokens) deliberately does <b>not</b> carry a section — list items are streamed by the tokenizer itself — and its <code>ParseInlinesAsync</code> throws <code>NotSupportedException</code> by design. Parse the list <i>item</i>, not the list marker.
+</blockquote>
 
-> [!NOTE]
-> The rename is also an honest one: the old `RegisterInlineTokenHandler` never merely registered — it started the parse. `ParseInlinesAsync` says what it does.
+<blockquote class="warning">
+  <b>Note</b><br/><br/>
+  The rename is also an honest one: the old <code>RegisterInlineTokenHandler</code> never merely registered — it started the parse. <code>ParseInlinesAsync</code> says what it does.
+</blockquote>
 
 ## 3. ToHtml
 

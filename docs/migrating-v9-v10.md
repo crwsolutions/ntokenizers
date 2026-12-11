@@ -48,8 +48,10 @@ Work through this top to bottom; each section below gives the details.
 - Single-delimiter emphasis was always `MarkdownTokenType.Italic`; `Bold` and `BoldItalic` are unchanged.
 - Definition lists and abbreviations are not part of CommonMark or GFM, so no replacement exists. The HTML `abbr` mechanism remains available through the raw-HTML inline pass-through.
 
-> [!NOTE]
-> A `switch` on `MarkdownTokenType` that had no `default` branch and relied on these members simply loses four dead cases. Search for the names rather than reasoning about reachability.
+<blockquote class="warning">
+  <b>Note</b><br/><br/>
+  A <code>switch</code> on <code>MarkdownTokenType</code> that had no <code>default</code> branch and relied on these members simply loses four dead cases. Search for the names rather than reasoning about reachability.
+</blockquote>
 
 ## 2. The block-separator whitespace contract
 
@@ -96,11 +98,15 @@ if (previousWasBlock) await writer.WriteAsync(Environment.NewLine);
 // 10.0 — the stream already says where the blocks end
 ```
 
-> [!WARNING]
-> **Whitespace-only `Text` between block tokens is block separation, not content.** Render it as layout (a line break, a margin, a spacer) and never as text inside the block before or after it. Inside a paragraph, newline `Text` is still a soft line break and is unaffected.
+<blockquote class="warning">
+  <b>Warning</b><br/><br/>
+  <b>Whitespace-only <code>Text</code> between block tokens is block separation, not content.</b> Render it as layout (a line break, a margin, a spacer) and never as text inside the block before or after it. Inside a paragraph, newline <code>Text</code> is still a soft line break and is unaffected.
+</blockquote>
 
-> [!NOTE]
-> The [ToHtml](/ntokenizers/tohtml) converter keeps its own line-break policy and its HTML output is essentially unchanged: it renders separation as a line break and adds the breaks its tags need. The one visible difference is that an indented code block's content no longer ends with the input's last line ending — the `<pre>` element now ends on a line break, as the CommonMark reference output does.
+<blockquote class="warning">
+  <b>Note</b><br/><br/>
+  The <a href="/ntokenizers/tohtml">ToHtml</a> converter keeps its own line-break policy and its HTML output is essentially unchanged: it renders separation as a line break and adds the breaks its tags need. The one visible difference is that an indented code block's content no longer ends with the input's last line ending — the <code>&lt;pre&gt;</code> element now ends on a line break, as the CommonMark reference output does.
+</blockquote>
 
 ## 3. Markdown parsing behaviour changes
 
@@ -120,8 +126,10 @@ These `MarkdownTokenType` members existed in v9 but nothing emitted them. A `swi
 - **`CustomContainer`** — a `::: name` line opens a container block whose content is parsed as markdown until the closing `:::` line.
 - **`Emoji`** — unchanged as a token, but the ToHtml converter now renders a resolved shortcode as the actual emoji character.
 
-> [!WARNING]
-> Handle the metadata of every container token you emit. `HeadingMetadata`, `BlockquoteMetadata`, `ListItemMetadata`, `TableMetadata`, `FootnoteDefinitionMetadata`, `CustomContainerMetadata` and every `CodeBlockMetadata<T>` carry a sub-parsed section you must consume with `await metadata.ParseInlinesAsync(handler)`. Skipping it makes characters disappear, because the inline tokenizer strips or transforms the markdown symbols while parsing.
+<blockquote class="warning">
+  <b>Warning</b><br/><br/>
+  Handle the metadata of every container token you emit. <code>HeadingMetadata</code>, <code>BlockquoteMetadata</code>, <code>ListItemMetadata</code>, <code>TableMetadata</code>, <code>FootnoteDefinitionMetadata</code>, <code>CustomContainerMetadata</code> and every <code>CodeBlockMetadata&lt;T&gt;</code> carry a sub-parsed section you must consume with <code>await metadata.ParseInlinesAsync(handler)</code>. Skipping it makes characters disappear, because the inline tokenizer strips or transforms the markdown symbols while parsing.
+</blockquote>
 
 ## 5. The capture API split
 

@@ -14,7 +14,9 @@ This separation of concerns means NTokenizers stays format-focused while renderi
 
 > [!WARNING] 
 >
-> **Version 9.0.0 is a breaking release**: token handlers are now async (`Func<TToken, Task>` instead of `Action<TToken>`) and Markdown inline sub-parsing now uses `ParseInlinesAsync`. If you are upgrading from 8.x, read the [v8 → v9 migration guide](https://crwsolutions.github.io/ntokenizers/migrating-v8-v9) first.
+> **Version 10.0.0 is a breaking release**: the Markdown tokenizer now follows a block-separator whitespace contract, so every line ending appears in the token stream exactly once → a renderer that synthesised a line break per block must drop that synthesis, and four never-emitted `MarkdownTokenType` members are gone. Upgrading from 9.x? Read the [v9 → v10 migration guide](https://crwsolutions.github.io/ntokenizers/migrating-v9-v10).
+>
+> **Version 9.0.0 was a breaking release as well**: token handlers are now async (`Func<TToken, Task>` instead of `Action<TToken>`) and Markdown inline sub-parsing now uses `ParseInlinesAsync`. Upgrading from 8.x? Start with the [v8 → v9 migration guide](https://crwsolutions.github.io/ntokenizers/migrating-v8-v9).
 
 ### Used by
 
