@@ -12,7 +12,7 @@ builder.WebHost.ConfigureKestrel(serverOptions =>
 });
 
 // Configure ChatClient via DI with hardcoded endpoint and model
-var endpoint = "http://localhost:8080/";
+var endpoint = "http://localhost:8080/v1/";
 var modelId = "dummy";
 var key = "dummy"; // llama.cpp requires one, value ignored
 
