@@ -255,20 +255,22 @@ The repository has three distinct test projects with different purposes and rule
 
 ## Testing
 
-Note: `dotnet test NTokenizers.slnx` also runs the CommonMark compliance project. Until conformance reaches 100%, that project's failing tests are expected and the command exits with a non-zero exit code — this does not mean the other tests failed. For day-to-day development, exclude the compliance project:
+The test projects run on Microsoft.Testing Platform (xunit.v3 4.x). The runner is selected in `global.json` (`"test": { "runner": "Microsoft.Testing.Platform" }`), and in MTP mode the solution is passed with `--solution` instead of as a positional argument.
+
+Note: `dotnet test --solution NTokenizers.slnx` also runs the CommonMark compliance project. Until conformance reaches 100%, that project's failing tests are expected and the command exits with a non-zero exit code — this does not mean the other tests failed. For day-to-day development, exclude the compliance project:
 
 ```bash
-dotnet test NTokenizers.slnx --filter "FullyQualifiedName!~NTokenizers.Tests.ToHtml.CommonMark.Compliance"
+dotnet test --solution NTokenizers.slnx --filter "FullyQualifiedName!~NTokenizers.Tests.ToHtml.CommonMark.Compliance"
 ```
 
 Run all tests (including compliance) with:
 ```bash
-dotnet test NTokenizers.slnx
+dotnet test --solution NTokenizers.slnx
 ```
 
 Run specific language tests:
 ```bash
-dotnet test NTokenizers.slnx --filter "FullyQualifiedName~[Language]TokenizerTests"
+dotnet test --solution NTokenizers.slnx --filter "FullyQualifiedName~[Language]TokenizerTests"
 ```
 
 ## Commit Message Format
