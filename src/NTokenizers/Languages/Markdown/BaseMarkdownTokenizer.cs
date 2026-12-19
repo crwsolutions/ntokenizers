@@ -267,7 +267,7 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         if (Peek() != '(') return false;
         Read(); // Consume (
 
-        // Read URL until unescaped ) or "
+        // Read URL until unescaped ) or ", or until a ' or ( opens an inline title
         var url = new StringBuilder();
         while (Peek() != -1)
         {
@@ -278,6 +278,12 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             }
             else if (Peek() == ')' || Peek() == '"')
             {
+                break;
+            }
+            else if ((Peek() == '\'' || Peek() == '(') && OpensTitleAfterWhitespace(url))
+            {
+                // A ' or ( after whitespace that follows destination content opens an
+                // inline title (CommonMark 0.31.2); elsewhere it is destination content.
                 break;
             }
             else
@@ -291,29 +297,12 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         var urlStr = isBracketed ? rawUrl.Substring(1, rawUrl.Length - 2) : rawUrl;
         string? title = null;
 
-        // Check for optional title
-        if (Peek() == '"')
+        // Check for optional title: "…, '…' or (…) delimiters (CommonMark 0.31.2)
+        int titleDelimiter = Peek();
+        if (titleDelimiter == '"' || titleDelimiter == '\'' || titleDelimiter == '(')
         {
-            Read(); // Consume "
-            var titleBuilder = new StringBuilder();
-            while (Peek() != -1)
-            {
-                if (Peek() == '\\' && AsciiPunctuation.Contains((char)PeekAhead(1)))
-                {
-                    Read(); // Consume backslash
-                    titleBuilder.Append((char)Read());
-                }
-                else if (Peek() == '"')
-                {
-                    Read(); // Consume closing "
-                    break;
-                }
-                else
-                {
-                    titleBuilder.Append((char)Read());
-                }
-            }
-            title = titleBuilder.ToString().Trim();
+            Read(); // Consume opening delimiter
+            title = ReadInlineTitle((char)titleDelimiter);
 
             // Skip optional whitespace between title and closing )
             while (Peek() == ' ')
@@ -414,7 +403,7 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         Read(); // Consume ]
         Read(); // Consume (
 
-        // Read URL until unescaped ) or "
+        // Read URL until unescaped ) or ", or until a ' or ( opens an inline title
         var url = new StringBuilder();
         while (Peek() != -1)
         {
@@ -425,6 +414,12 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
             }
             else if (Peek() == ')' || Peek() == '"')
             {
+                break;
+            }
+            else if ((Peek() == '\'' || Peek() == '(') && OpensTitleAfterWhitespace(url))
+            {
+                // A ' or ( after whitespace that follows destination content opens an
+                // inline title (CommonMark 0.31.2); elsewhere it is destination content.
                 break;
             }
             else
@@ -438,29 +433,12 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         var urlStr = isBracketed ? rawUrl.Substring(1, rawUrl.Length - 2) : rawUrl;
         string? title = null;
 
-        // Check for optional title
-        if (Peek() == '"')
+        // Check for optional title: "…, '…' or (…) delimiters (CommonMark 0.31.2)
+        int titleDelimiter = Peek();
+        if (titleDelimiter == '"' || titleDelimiter == '\'' || titleDelimiter == '(')
         {
-            Read(); // Consume "
-            var titleBuilder = new StringBuilder();
-            while (Peek() != -1)
-            {
-                if (Peek() == '\\' && AsciiPunctuation.Contains((char)PeekAhead(1)))
-                {
-                    Read(); // Consume backslash
-                    titleBuilder.Append((char)Read());
-                }
-                else if (Peek() == '"')
-                {
-                    Read(); // Consume closing "
-                    break;
-                }
-                else
-                {
-                    titleBuilder.Append((char)Read());
-                }
-            }
-            title = titleBuilder.ToString().Trim();
+            Read(); // Consume opening delimiter
+            title = ReadInlineTitle((char)titleDelimiter);
 
             // Skip optional whitespace between title and closing )
             while (Peek() == ' ')
@@ -481,6 +459,68 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         ));
 
         return true;
+    }
+
+    /// <summary>
+    /// Whether a destination read so far ends in whitespace and holds at least one
+    /// non-whitespace character before it. A <c>'</c> or <c>(</c> at that point opens an
+    /// inline title (CommonMark 0.31.2 separates the title from a non-empty destination
+    /// with whitespace), while the same characters inside the destination run (as in
+    /// <c>/url's</c>) are destination content.
+    /// </summary>
+    private static bool OpensTitleAfterWhitespace(StringBuilder destination)
+    {
+        int i = destination.Length - 1;
+        if (i < 0 || !IsAsciiSpace(destination[i])) return false;
+        while (i >= 0 && IsAsciiSpace(destination[i])) i--;
+        return i >= 0;
+    }
+
+    private static bool IsAsciiSpace(char c) => c is ' ' or '\t' or '\n' or '\r';
+
+    /// <summary>
+    /// Reads an inline title after its opening delimiter has been consumed. <c>"</c> and
+    /// <c>'</c> titles end at the matching delimiter; a <c>(</c> title ends at the first
+    /// <c>)</c> that balances its inner parentheses. Backslash-escaped punctuation is kept
+    /// as the escaped character. The result is trimmed.
+    /// </summary>
+    private string ReadInlineTitle(char openingDelimiter)
+    {
+        var title = new StringBuilder();
+        int depth = 0;
+        while (Peek() != -1)
+        {
+            if (Peek() == '\\' && AsciiPunctuation.Contains((char)PeekAhead(1)))
+            {
+                Read(); // Consume backslash
+                title.Append((char)Read()); // Keep escaped char
+            }
+            else if (openingDelimiter == '(' && Peek() == '(')
+            {
+                depth++;
+                title.Append((char)Read());
+            }
+            else if (openingDelimiter == '(' && Peek() == ')')
+            {
+                if (depth == 0)
+                {
+                    Read(); // Consume closing )
+                    break;
+                }
+                depth--;
+                title.Append((char)Read());
+            }
+            else if (Peek() == openingDelimiter)
+            {
+                Read(); // Consume closing delimiter
+                break;
+            }
+            else
+            {
+                title.Append((char)Read());
+            }
+        }
+        return title.ToString().Trim();
     }
 
     internal async Task<bool> TryParseEmojiAsync()

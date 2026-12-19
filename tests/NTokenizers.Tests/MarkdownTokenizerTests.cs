@@ -326,6 +326,103 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
     }
 
     [Fact]
+    public void TestLinkWithSingleQuotedTitle()
+    {
+        var markdown = "[link text](http://example.com 'This is the title')";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.Link, tokens[1].TokenType);
+        // The title roundtrips in the canonical double-quoted form
+        Assert.Equal("[link text](http://example.com \"This is the title\")", tokens[1].Value);
+        var metadata = (LinkMetadata)tokens[1].Metadata!;
+        Assert.Equal("http://example.com", metadata.Url);
+        Assert.Equal("This is the title", metadata.Title);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestLinkWithParenthesizedTitle()
+    {
+        var markdown = "[link text](http://example.com (A (nested) title))";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.Link, tokens[1].TokenType);
+        Assert.Equal("[link text](http://example.com \"A (nested) title\")", tokens[1].Value);
+        var metadata = (LinkMetadata)tokens[1].Metadata!;
+        Assert.Equal("http://example.com", metadata.Url);
+        Assert.Equal("A (nested) title", metadata.Title);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestLinkWithApostropheInUrl()
+    {
+        // An apostrophe inside the destination run (not preceded by whitespace) is
+        // destination content, not a title delimiter
+        var markdown = "[link text](http://example.com/it's)";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.Link, tokens[1].TokenType);
+        Assert.Equal("[link text](http://example.com/it's)", tokens[1].Value);
+        var metadata = (LinkMetadata)tokens[1].Metadata!;
+        Assert.Equal("http://example.com/it's", metadata.Url);
+        Assert.Null(metadata.Title);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestLinkWithQuotedLookingDestination()
+    {
+        // A ' after leading whitespace opens no title: the destination must hold
+        // non-whitespace content first, so 'title' is destination content
+        var markdown = "[link text]( 'title')";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(MarkdownTokenType.Link, tokens[1].TokenType);
+        Assert.Equal("[link text]('title')", tokens[1].Value);
+        var metadata = (LinkMetadata)tokens[1].Metadata!;
+        Assert.Equal("'title'", metadata.Url);
+        Assert.Null(metadata.Title);
+    }
+
+    [Fact]
+    public void TestLinkWithEscapedQuoteInSingleQuotedTitle()
+    {
+        var markdown = "[link text](http://example.com 'it\\'s here')";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(MarkdownTokenType.Link, tokens[1].TokenType);
+        Assert.Equal("[link text](http://example.com \"it's here\")", tokens[1].Value);
+        var metadata = (LinkMetadata)tokens[1].Metadata!;
+        Assert.Equal("http://example.com", metadata.Url);
+        Assert.Equal("it's here", metadata.Title);
+    }
+
+    [Fact]
+    public void TestLinkWithEscapedParenInParenthesizedTitle()
+    {
+        var markdown = "[link text](http://example.com (a \\) b))";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(MarkdownTokenType.Link, tokens[1].TokenType);
+        Assert.Equal("[link text](http://example.com \"a ) b\")", tokens[1].Value);
+        var metadata = (LinkMetadata)tokens[1].Metadata!;
+        Assert.Equal("http://example.com", metadata.Url);
+        Assert.Equal("a ) b", metadata.Title);
+    }
+
+    [Fact]
+    public void TestLinkWithNewlineBeforeTitle()
+    {
+        // Whitespace before a title may include a line ending (the reader consumes it
+        // inside the link, so no full-text roundtrip assertion here)
+        var markdown = "[link text](http://example.com\n'single quoted')";
+        var (tokens, text) = Tokenize(markdown);
+        var link = tokens.First(t => t.TokenType == MarkdownTokenType.Link);
+        var metadata = (LinkMetadata)link.Metadata!;
+        Assert.Equal("http://example.com", metadata.Url);
+        Assert.Equal("single quoted", metadata.Title);
+        Assert.Equal("[link text](http://example.com \"single quoted\")", link.Value);
+    }
+
+    [Fact]
     public void TestLinkWithEmptyText()
     {
         var markdown = "[](http://example.com)";
@@ -429,6 +526,34 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
         Assert.Equal("alt text", ((LinkMetadata)tokens[1].Metadata!).Text);
         Assert.Equal("Image title", ((LinkMetadata)tokens[1].Metadata!).Title);
         Assert.Equal(MarkdownTokenType.ParagraphBlockEnd, tokens[2].TokenType);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestImageWithSingleQuotedTitle()
+    {
+        var markdown = "![alt text](http://example.com/image.png 'Image title')";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.Image, tokens[1].TokenType);
+        Assert.Equal("![alt text](http://example.com/image.png \"Image title\")", tokens[1].Value);
+        var metadata = (LinkMetadata)tokens[1].Metadata!;
+        Assert.Equal("http://example.com/image.png", metadata.Url);
+        Assert.Equal("Image title", metadata.Title);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestImageWithParenthesizedTitle()
+    {
+        var markdown = "![alt text](http://example.com/image.png (Image (nested) title))";
+        var (tokens, text) = Tokenize(markdown);
+        Assert.Equal(3, tokens.Count);
+        Assert.Equal(MarkdownTokenType.Image, tokens[1].TokenType);
+        Assert.Equal("![alt text](http://example.com/image.png \"Image (nested) title\")", tokens[1].Value);
+        var metadata = (LinkMetadata)tokens[1].Metadata!;
+        Assert.Equal("http://example.com/image.png", metadata.Url);
+        Assert.Equal("Image (nested) title", metadata.Title);
         Assert.Equal(markdown, text);
     }
 
