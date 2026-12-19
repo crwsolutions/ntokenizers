@@ -198,7 +198,7 @@ public class LinksTests
     {
         var input = "[link](/url \"title\")\n[link](/url 'title')\n[link](/url (title))";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p><a href=\"/url\" title=\"title\">link</a><br/><a href=\"/url 'title'\">link</a><br/><a href=\"/url (title\">link</a>)</p>", html); // Deviation: only \" is supported as title delimiter, not ' or (.
+        Assert.Equal("<p><a href=\"/url\" title=\"title\">link</a><br/><a href=\"/url\" title=\"title\">link</a><br/><a href=\"/url\" title=\"title\">link</a></p>", html);
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public class LinksTests
     {
         var input = "[link](/url 'title \"and\" title')";
         var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
-        Assert.Equal("<p><a href=\"/url 'title\" title=\"and\">link</a>title')</p>", html); // Deviation: single quotes are not supported as title delimiters.
+        Assert.Equal("<p><a href=\"/url\" title=\"title &quot;and&quot; title\">link</a></p>", html);
     }
 
     [Fact]
