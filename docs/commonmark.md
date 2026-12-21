@@ -96,6 +96,17 @@ Custom containers — `::: name` fenced divs (Markdown Extra, Obsidian callouts,
 
   The class name is lowercased, so `::: Note`, `::: NOTE` and `::: note` all render with the same palette.
 
+### Image dimensions (extension)
+
+Image dimensions written as `=WIDTHxHEIGHT` after the destination (the markdown-it-imsize notation, originating in the Maruku line) are not a CommonMark feature — CommonMark, GitHub and kramdown do not know this syntax — but the tokenizer recognizes them for inline images and the ToHtml converter renders `width`/`height` attributes:
+
+- **A dimension suffix requires whitespace before the `=` and is anchored at the end of the destination.** URLs containing `=` (e.g. `img.png?w=100`) are never affected. Width and/or height are one or more digits; either side may be omitted (`=150x` width only, `=x150` height only), and `0` is a valid value.
+- **Malformed forms are destination content.** `=x`, `=150`, `=150xabc` and `=1.5x` fall back to being part of the destination.
+- **Dimensions come before the title** and work with all three title delimiters: `![alt](img.png =150x150 "title")`. Dimensions after the title are not supported.
+- **Bracketed destinations keep their content verbatim.** Inside `<...>` no dimension parsing happens.
+- **The token `Value` roundtrips the input**: the suffix is stripped from the destination in metadata (`Width`/`Height` on `LinkMetadata`) but kept in `Value`. Links and reference-style images are unaffected.
+- **Rendering:** `![alt](img.png =150x150 "t")` produces `<img src="img.png" alt="alt" width="150" height="150" title="t" />`. Unspecified dimensions are omitted so the browser preserves the aspect ratio.
+
 ## Unsupported CommonMark features
 
 The following CommonMark features are intentionally not supported due to the streaming architecture:
@@ -105,7 +116,7 @@ The following CommonMark features are intentionally not supported due to the str
 
 ## Conformance status
 
-As of this release, **213 of the 652** [CommonMark 0.31.2 spec examples](https://spec.commonmark.org/0.31.2/) produce byte-identical output through `MarkdownConverter.ToHtml()`.
+As of this release, **214 of the 652** [CommonMark 0.31.2 spec examples](https://spec.commonmark.org/0.31.2/) produce byte-identical output through `MarkdownConverter.ToHtml()`.
 
 The repository contains a read-only conformance monitor, `tests/NTokenizers.Tests.ToHtml.CommonMark.Compliance`, that tracks how far the converter is from full conformance. Failing tests there are expected until the corresponding feature is implemented; the suite must never be modified, only the converter.
 

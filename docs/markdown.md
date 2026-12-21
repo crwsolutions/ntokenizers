@@ -351,7 +351,7 @@ The Markdown Tokenizer produces tokens of type `MarkdownTokenType` with the foll
 - `TableCell` - Represents a table cell (value contains cell content without `|` delimiters)
 - `TableAlignments` - Represents table column alignments (value is empty, alignments in Metadata)
 - `Link` - Represents a link (value contains link text without `[ ]` markers, URL in Metadata)
-- `Image` - Represents an image (value contains alt text without `![ ]` markers, URL in Metadata)
+- `Image` - Represents an image (value contains alt text without `![ ]` markers, URL and title in Metadata, optional `=WxH` dimensions as `Width`/`Height`)
 - `Emoji` - Represents an emoji (value contains emoji name without `:` markers)
 - `Subscript` - Represents subscript text (value contains content without `^` markers)
 - `Superscript` - Represents superscript text (value contains content without `~` markers)

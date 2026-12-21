@@ -575,6 +575,158 @@ public class MarkdownTokenizerTests : MarkdownTokenizerTestBase
         Assert.Equal(markdown, text);
     }
 
+    // --- Image dimensions (=WIDTHxHEIGHT, non-CommonMark extension) ---
+
+    [Fact]
+    public void TestImageWithWidthOnly()
+    {
+        var markdown = "![alt](img.png =150x)";
+        var (tokens, text) = Tokenize(markdown);
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        // The Value roundtrips the input: the dimension suffix stays in the source.
+        Assert.Equal(markdown, image.Value);
+        var metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal("img.png", metadata.Url);
+        Assert.Equal(150, metadata.Width);
+        Assert.Null(metadata.Height);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestImageWithHeightOnly()
+    {
+        var markdown = "![alt](img.png =x150)";
+        var (tokens, text) = Tokenize(markdown);
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Equal(markdown, image.Value);
+        var metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal("img.png", metadata.Url);
+        Assert.Null(metadata.Width);
+        Assert.Equal(150, metadata.Height);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestImageWithWidthAndHeight()
+    {
+        var markdown = "![alt](img.png =150x150)";
+        var (tokens, text) = Tokenize(markdown);
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Equal(markdown, image.Value);
+        var metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal("img.png", metadata.Url);
+        Assert.Equal(150, metadata.Width);
+        Assert.Equal(150, metadata.Height);
+        Assert.Equal(markdown, text);
+    }
+
+    [Theory]
+    [InlineData("\"Image title\"")]
+    [InlineData("'Image title'")]
+    [InlineData("(Image title)")]
+    public void TestImageWithDimensionsAndTitle(string titleDelimited)
+    {
+        // Dimensions come before the title and work with all three title delimiters.
+        var markdown = $"![alt](img.png =150x150 {titleDelimited})";
+        var (tokens, text) = Tokenize(markdown);
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        // The dimension suffix roundtrips in the Value; the title delimiter is normalized
+        // to double quotes, as for any titled image.
+        Assert.Equal("![alt](img.png =150x150 \"Image title\")", image.Value);
+        var metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal("img.png", metadata.Url);
+        Assert.Equal(150, metadata.Width);
+        Assert.Equal(150, metadata.Height);
+        Assert.Equal("Image title", metadata.Title);
+        Assert.Equal(markdown, text);
+    }
+
+    [Theory]
+    [InlineData("=x")]
+    [InlineData("=150")]
+    [InlineData("=150xabc")]
+    [InlineData("=1.5x")]
+    public void TestImageWithMalformedDimensionsFallsBackToDestination(string suffix)
+    {
+        var markdown = $"![alt](img.png {suffix})";
+        var (tokens, text) = Tokenize(markdown);
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        // Malformed forms are part of the destination, not dimensions.
+        Assert.Equal($"![alt](img.png {suffix})", image.Value);
+        var metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal($"img.png {suffix}", metadata.Url);
+        Assert.Null(metadata.Width);
+        Assert.Null(metadata.Height);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestImageDestinationWithEqualsSignIsNotDimensions()
+    {
+        // The suffix must be anchored at the end with whitespace before the '=': a
+        // query-string URL containing '=' is unaffected, and so is '=' without whitespace.
+        var markdown = "![alt](img.png?w=100)";
+        var (tokens, text) = Tokenize(markdown);
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        var metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal("img.png?w=100", metadata.Url);
+        Assert.Null(metadata.Width);
+        Assert.Null(metadata.Height);
+        Assert.Equal(markdown, text);
+
+        var attached = "![alt](img.png=150x)";
+        (tokens, text) = Tokenize(attached);
+        image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal("img.png=150x", metadata.Url);
+        Assert.Null(metadata.Width);
+        Assert.Null(metadata.Height);
+        Assert.Equal(attached, text);
+    }
+
+    [Fact]
+    public void TestImageWithZeroDimensions()
+    {
+        // 0 is a valid dimension value, not a fallback marker.
+        var markdown = "![alt](img.png =0x0)";
+        var (tokens, text) = Tokenize(markdown);
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Equal(markdown, image.Value);
+        var metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal("img.png", metadata.Url);
+        Assert.Equal(0, metadata.Width);
+        Assert.Equal(0, metadata.Height);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestImageWithBracketedUrlKeepsDimensionsVerbatim()
+    {
+        // Inside <...> the content stays the destination verbatim: no dimension parsing.
+        var markdown = "![alt](<img.png =150x>)";
+        var (tokens, text) = Tokenize(markdown);
+        var image = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Image);
+        Assert.Equal(markdown, image.Value);
+        var metadata = (LinkMetadata)image.Metadata!;
+        Assert.Equal("img.png =150x", metadata.Url);
+        Assert.True(metadata.IsBracketed);
+        Assert.Null(metadata.Width);
+        Assert.Null(metadata.Height);
+        Assert.Equal(markdown, text);
+    }
+
+    [Fact]
+    public void TestLinkWithEqualsSuffixIsUnaffected()
+    {
+        // Links are unaffected: the same text is destination content, never dimensions.
+        var markdown = "[text](img.png =150x)";
+        var (tokens, text) = Tokenize(markdown);
+        var link = Assert.Single(tokens, t => t.TokenType == MarkdownTokenType.Link);
+        var metadata = (LinkMetadata)link.Metadata!;
+        Assert.Equal("img.png =150x", metadata.Url);
+        Assert.Equal(markdown, text);
+    }
+
     [Fact]
     public void TestReferenceStyleImagePassesThroughVerbatim()
     {

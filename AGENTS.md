@@ -47,6 +47,8 @@ ToHtml output deviations (each is annotated with a `// Deviation:` comment next 
   - Footnotes are not a CommonMark feature (the spec has no footnote examples). The tokenizer recognizes the GFM/Pandoc-style extension: `[^id]` references and `[^id]: content` definitions. Nothing is buffered: a reference renders as an anchor immediately and is never resolved, so a dangling reference (no definition in the stream) still emits its anchor and simply does not navigate; a definition renders in place, as its token arrives (`<div class="footnote" id="fn-id">` led by an identifier line that mirrors the reference marker and links back to it), never held back for an end-of-stream section.
 - **Custom containers (extension)**
   - Custom containers (`::: name` fenced divs) are not a CommonMark feature. A `::: name` line opens a container block whose content is parsed as markdown (including nested containers) until the closing `:::` line (a line that is exactly `:::` after up to three columns of indentation); the ToHtml writer renders `<div class="tok-container tok-container-{name}">…</div>` with the name class lowercased (built-in callout palettes match any case). The closing fence emits no token; an unclosed container runs to end of stream; a stray bare `:::` is literal text.
+- **Image dimensions (extension)**
+  - The `=WIDTHxHEIGHT` destination suffix (markdown-it-imsize notation) is not a CommonMark feature. For inline images, a trailing suffix preceded by whitespace and anchored at the end of a bare destination is parsed as dimensions (`=150x` width only, `=x150` height only, `=150x150` both; `0` is valid; malformed forms like `=x`/`=150`/`=150xabc`/`=1.5x` fall back to destination content). Dimensions come before the title (all three delimiters); inside `<...>` the content stays verbatim. The suffix is stripped from the destination in metadata (`Width`/`Height` on `LinkMetadata`) but kept in the token `Value` for roundtrip. The ToHtml writer emits `width`/`height` attributes between `alt` and `title`, omitting unspecified ones. Links and reference-style images are unaffected.
 
 ### Block-separator whitespace contract
 
@@ -251,7 +253,7 @@ The repository has three distinct test projects with different purposes and rule
 
 - **`tests/NTokenizers.Tests`** — Core tokenization. Verifies the token stream each tokenizer produces (token types, values, metadata, order). Update these when tokenizer behavior changes.
 - **`tests/NTokenizers.Tests.ToHtml`** — Desired HTML output. Verifies `MarkdownConverter.ToHtml()` against the *intended* output. These tests define the expected behavior and are updated as that behavior changes (for example, when new tokens are introduced).
-- **`tests/NTokenizers.Tests.ToHtml.CommonMark.Compliance`** — CommonMark spec 0.31.2 compliance monitor. **Read-only: must never be modified.** It tracks how far the converter is from full CommonMark conformance; failing tests here are expected until the corresponding feature is implemented. As of this release, 213 of the 652 spec examples produce byte-identical output.
+- **`tests/NTokenizers.Tests.ToHtml.CommonMark.Compliance`** — CommonMark spec 0.31.2 compliance monitor. **Read-only: must never be modified.** It tracks how far the converter is from full CommonMark conformance; failing tests here are expected until the corresponding feature is implemented. As of this release, 214 of the 652 spec examples produce byte-identical output.
 
 ## Testing
 

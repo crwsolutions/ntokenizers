@@ -107,7 +107,7 @@ public enum MarkdownTokenType
     Link,
 
     /// <summary>
-    /// Represents an image. Value contains the alt text without ![ ] markers. URL and title stored in Metadata.
+    /// Represents an image. Value contains the alt text without ![ ] markers. URL, title and optional =WxH dimensions stored in Metadata.
     /// </summary>
     Image,
 

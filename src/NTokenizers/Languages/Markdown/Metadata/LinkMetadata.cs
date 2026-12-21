@@ -8,7 +8,9 @@ namespace NTokenizers.Markdown.Metadata;
 /// <param name="Title">Optional title.</param>
 /// <param name="IsBracketed">True when the destination was enclosed in angle brackets.</param>
 /// <param name="IsAutolink">True when the link was an angle-bracketed autolink (URI or email).</param>
-public sealed class LinkMetadata(string Url, string? Text = null, string? Title = null, bool IsBracketed = false, bool IsAutolink = false) : Core.Metadata
+/// <param name="Width">For image tokens: the width parsed from a <c>=WIDTHxHEIGHT</c> dimension suffix (extension), or null when absent.</param>
+/// <param name="Height">For image tokens: the height parsed from a <c>=WIDTHxHEIGHT</c> dimension suffix (extension), or null when absent.</param>
+public sealed class LinkMetadata(string Url, string? Text = null, string? Title = null, bool IsBracketed = false, bool IsAutolink = false, int? Width = null, int? Height = null) : Core.Metadata
 {
     /// <summary>
     /// Gets the URL associated with the link or image.
@@ -34,4 +36,18 @@ public sealed class LinkMetadata(string Url, string? Text = null, string? Title 
     /// Gets a value indicating whether the link was an angle-bracketed autolink (URI or email).
     /// </summary>
     public bool IsAutolink { get; } = IsAutolink;
+
+    /// <summary>
+    /// Gets the width parsed from a <c>=WIDTHxHEIGHT</c> dimension suffix on an image
+    /// destination (non-CommonMark extension), or null when no width was specified or the
+    /// token is a link.
+    /// </summary>
+    public int? Width { get; } = Width;
+
+    /// <summary>
+    /// Gets the height parsed from a <c>=WIDTHxHEIGHT</c> dimension suffix on an image
+    /// destination (non-CommonMark extension), or null when no height was specified or the
+    /// token is a link.
+    /// </summary>
+    public int? Height { get; } = Height;
 }
