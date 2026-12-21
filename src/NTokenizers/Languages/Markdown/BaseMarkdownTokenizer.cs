@@ -431,6 +431,20 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         var rawUrl = url.ToString().Trim();
         var isBracketed = rawUrl.Length >= 2 && rawUrl[0] == '<' && rawUrl[rawUrl.Length - 1] == '>';
         var urlStr = isBracketed ? rawUrl.Substring(1, rawUrl.Length - 2) : rawUrl;
+
+        // Extension: an image destination may carry a trailing =WIDTHxHEIGHT dimension
+        // suffix (markdown-it-imsize notation). Only bare destinations are searched; inside
+        // <...> the content stays the destination verbatim. The suffix stays in rawUrl so
+        // the token Value roundtrips the input.
+        int? width = null;
+        int? height = null;
+        if (!isBracketed && TryParseImageDimensions(urlStr, out var dims))
+        {
+            urlStr = dims!.Value.Destination;
+            width = dims.Value.Width;
+            height = dims.Value.Height;
+        }
+
         string? title = null;
 
         // Check for optional title: "…, '…' or (…) delimiters (CommonMark 0.31.2)
@@ -455,9 +469,54 @@ public abstract class BaseMarkdownTokenizer : BaseTokenizer<MarkdownToken>
         await _onToken(new MarkdownToken(
             MarkdownTokenType.Image,
             value,
-            new LinkMetadata(urlStr, altText.Length > 0 ? altText.ToString().Trim() : null, title, isBracketed)
+            new LinkMetadata(urlStr, altText.Length > 0 ? altText.ToString().Trim() : null, title, isBracketed, Width: width, Height: height)
         ));
 
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to parse a trailing <c>=WIDTHxHEIGHT</c> dimension suffix from an image
+    /// destination (non-CommonMark extension, the markdown-it-imsize notation). The suffix
+    /// requires whitespace before the <c>=</c> and is anchored at the end of the
+    /// destination, so URLs containing <c>=</c> (e.g. <c>img.png?w=100</c>) are never
+    /// affected. Width and/or height are one or more digits — either side may be omitted
+    /// (<c>=150x</c>, <c>=x150</c>) — and <c>0</c> is a valid value. Malformed forms
+    /// (<c>=x</c>, <c>=150</c>, <c>=150xabc</c>, <c>=1.5x</c>, values that overflow
+    /// <see cref="int"/>) leave the destination unchanged: the out parameter is null.
+    /// </summary>
+    private static bool TryParseImageDimensions(string destination, out (string Destination, int? Width, int? Height)? dims)
+    {
+        dims = null;
+        int eq = destination.LastIndexOf('=');
+        if (eq <= 0 || !IsAsciiSpace(destination[eq - 1])) return false;
+
+        int i = eq + 1;
+        int wStart = i;
+        while (i < destination.Length && destination[i] is >= '0' and <= '9') i++;
+        int wEnd = i;
+        if (i >= destination.Length || destination[i] != 'x') return false;
+        i++;
+        int hStart = i;
+        while (i < destination.Length && destination[i] is >= '0' and <= '9') i++;
+        int hEnd = i;
+        if (i != destination.Length) return false; // trailing garbage, e.g. =150xabc
+        if (wEnd == wStart && hEnd == hStart) return false; // =x: both sides empty
+
+        int? width = null;
+        if (wEnd > wStart)
+        {
+            if (!int.TryParse(destination.Substring(wStart, wEnd - wStart), out var w)) return false;
+            width = w;
+        }
+        int? height = null;
+        if (hEnd > hStart)
+        {
+            if (!int.TryParse(destination.Substring(hStart, hEnd - hStart), out var h)) return false;
+            height = h;
+        }
+
+        dims = (destination.Substring(0, eq).TrimEnd(), width, height);
         return true;
     }
 

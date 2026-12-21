@@ -65,4 +65,47 @@ public class ImagesTests
         Assert.Equal("<p>![foo]</p>\n<p>[foo]: /url &quot;title&quot;</p>", html);
     }
 
+    // --- Extension: =WIDTHxHEIGHT dimensions (markdown-it-imsize notation, issue #95) ---
+
+    [Fact]
+    public void ImageWithWidthOnlyDimension()
+    {
+        var input = "![alt](img.png =150x)";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal("<p><img src=\"img.png\" alt=\"alt\" width=\"150\" /></p>", html);
+    }
+
+    [Fact]
+    public void ImageWithHeightOnlyDimension()
+    {
+        var input = "![alt](img.png =x150)";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal("<p><img src=\"img.png\" alt=\"alt\" height=\"150\" /></p>", html);
+    }
+
+    [Fact]
+    public void ImageWithWidthAndHeightDimensionAndTitle()
+    {
+        var input = "![alt](img.png =150x150 \"My image\")";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal("<p><img src=\"img.png\" alt=\"alt\" width=\"150\" height=\"150\" title=\"My image\" /></p>", html);
+    }
+
+    [Fact]
+    public void ImageWithMalformedDimensionRendersDestinationVerbatim()
+    {
+        // Malformed forms are destination content; the '=' is HTML-escaped like any URL.
+        var input = "![alt](img.png =150xabc)";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal("<p><img src=\"img.png =150xabc\" alt=\"alt\" /></p>", html);
+    }
+
+    [Fact]
+    public void ImageWithBracketedUrlKeepsDimensionsVerbatim()
+    {
+        var input = "![alt](<img.png =150x>)";
+        var html = MarkdownConverter.ToHtml(input).Replace("\r\n", "\n");
+        Assert.Equal("<p><img src=\"img.png%20=150x\" alt=\"alt\" /></p>", html);
+    }
+
 }

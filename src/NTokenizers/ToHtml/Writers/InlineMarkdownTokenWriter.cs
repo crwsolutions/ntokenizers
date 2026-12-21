@@ -75,6 +75,13 @@ internal class InlineMarkdownTokenWriter : BaseHtmlWriter
                     await writer.WriteAsync($"<img src=\"{FormatLinkHref(imageMeta)}\"");
                     if (!string.IsNullOrEmpty(imageMeta.Text))
                         await writer.WriteAsync($" alt=\"{EscapeHtml(imageMeta.Text!)}\"");
+                    // Extension: =WIDTHxHEIGHT dimensions render as attributes (digits only,
+                    // no escaping needed); unspecified dimensions are omitted so the browser
+                    // preserves the aspect ratio.
+                    if (imageMeta.Width is int width)
+                        await writer.WriteAsync($" width=\"{width}\"");
+                    if (imageMeta.Height is int height)
+                        await writer.WriteAsync($" height=\"{height}\"");
                     if (!string.IsNullOrEmpty(imageMeta.Title))
                         await writer.WriteAsync($" title=\"{FormatTitle(imageMeta.Title!)}\"");
                     await writer.WriteAsync(" />");
